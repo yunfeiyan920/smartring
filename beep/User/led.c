@@ -1,12 +1,5 @@
 #include "stm32f10x.h"
-
-void Delay_ms(uint32_t ms)
-{
-    uint32_t i,j;
-    for(i = ms; i > 0; i--)
-        for(j = 7200; j > 0; j--);
-}
-
+extern void Delay_ms(uint32_t ms);
 void LED_Init(void)
 {
     GPIO_InitTypeDef GPIO_InitStruct;
@@ -27,45 +20,3 @@ void LED_Off(void)
     GPIO_SetBits(GPIOB, GPIO_Pin_5 | GPIO_Pin_0 | GPIO_Pin_1);
 }
 
-int main(void)
-{
-    LED_Init();
-
-    while(1)
-    {
-        // 1. ?
-        LED_Off();
-        GPIO_ResetBits(GPIOB, GPIO_Pin_5);
-        Delay_ms(500);
-
-        // 2. ?
-        LED_Off();
-        GPIO_ResetBits(GPIOB, GPIO_Pin_0);
-        Delay_ms(500);
-
-        // 3. ?
-        LED_Off();
-        GPIO_ResetBits(GPIOB, GPIO_Pin_1);
-        Delay_ms(500);
-
-        // 4. ?(?+?)
-        LED_Off();
-        GPIO_ResetBits(GPIOB, GPIO_Pin_5 | GPIO_Pin_0);
-        Delay_ms(500);
-
-        // 5. ?(?+?)
-        LED_Off();
-        GPIO_ResetBits(GPIOB, GPIO_Pin_5 | GPIO_Pin_1);
-        Delay_ms(500);
-
-        // 6. ?(?+?)
-        LED_Off();
-        GPIO_ResetBits(GPIOB, GPIO_Pin_0 | GPIO_Pin_1);
-        Delay_ms(500);
-
-        // 7. ?(?+?+?)
-        LED_Off();
-        GPIO_ResetBits(GPIOB, GPIO_Pin_5 | GPIO_Pin_0 | GPIO_Pin_1);
-        Delay_ms(500);
-    }
-}

@@ -138,7 +138,8 @@ void PendSV_Handler(void)
   */
 void SysTick_Handler(void)
 {
-
+extern volatile uint32_t g_tick_ms;
+    g_tick_ms++;
 }
 
 

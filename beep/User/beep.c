@@ -1,12 +1,5 @@
 #include "stm32f10x.h"
-
-void Delay_ms(uint32_t ms)
-{
-	uint32_t i,j;
-	for(i = ms; i > 0; i--)
-		for(j = 7200; j > 0; j--);
-}
-
+extern void Delay_ms(uint32_t ms);
 void BEEP_Init(void)
 {
 	GPIO_InitTypeDef GPIO_InitStruct;
@@ -62,12 +55,3 @@ void Beep_SOS(void)
 	Short_Beep();
 }
 
-int main(void)
-{
-	BEEP_Init();
-	while(1)
-	{
-		Beep_SOS();
-		Delay_ms(3000); // ?? SOS ??,?? 3 ????
-	}
-}
