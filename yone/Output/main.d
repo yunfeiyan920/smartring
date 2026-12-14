@@ -32,3 +32,4 @@
 ..\..\output\main.o: ..\..\User\beep.h
 ..\..\output\main.o: ..\..\User\key.h
 ..\..\output\main.o: ..\..\User\tim.h
+..\..\output\main.o: ..\..\User\usart.h

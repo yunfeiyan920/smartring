@@ -34,14 +34,20 @@ void TIM2_Step_Init(void)
     TIM_Cmd(TIM2, ENABLE);
 }
 
+/* 全局 1ms 计数：串口判断"一串输入什么时候结束"时拿来算空闲时间 */
+volatile uint32_t g_ms_tick = 0;
+
 /* TIM2 更新中断：1ms 一次
- *   1) 推进蜂鸣器 SOS 节奏（短音/长音/间隔全靠它）
- *   2) 数到 400ms 切一种灯色
+ *   1) 全局毫秒计数
+ *   2) 推进蜂鸣器 SOS 节奏（短音/长音/间隔全靠它）
+ *   3) 数到 400ms 切一种灯色
  */
 void TIM2_IRQHandler(void)
 {
     if (TIM_GetITStatus(TIM2, TIM_IT_Update) != RESET)
     {
+        g_ms_tick++;
+
         BEEP_Tick();
 
         s_led_cnt++;
