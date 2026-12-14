@@ -1,0 +1,28 @@
+#ifndef __BEEP_H
+#define __BEEP_H
+
+#include "stm32f10x.h"
+
+/* 蜂鸣器：BEEP = PA8，NPN 三极管驱动，IO 高电平响 */
+#define BEEP_PORT   GPIOA
+#define BEEP_PIN    GPIO_Pin_8
+
+/* ===== 三短 三长 三短（SOS）节奏 =====
+ * 1 个单位 = 200ms
+ * 短音 1 单位、长音 3 单位、音与音间隔 1 单位
+ * 字母（S/O）之间 3 单位，整组播完停 2s，然后循环
+ * 想整体加快/放慢，只改 SOS_UNIT_MS 一个数
+ */
+#define SOS_UNIT_MS   200
+
+extern volatile uint8_t g_beep_on;   /* 1 = SOS 循环播放中，0 = 停止 */
+
+void BEEP_Init(void);
+void BEEP_On(void);
+void BEEP_Off(void);
+
+void BEEP_SosStart(void);            /* 从第一声开始播 SOS */
+void BEEP_SosStop(void);             /* 立即停止并静音 */
+void BEEP_Tick(void);                /* 1ms 定时中断里调用，推进节奏 */
+
+#endif /* __BEEP_H */
