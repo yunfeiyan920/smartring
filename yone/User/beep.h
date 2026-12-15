@@ -23,6 +23,6 @@ void BEEP_Off(void);
 
 void BEEP_SosStart(void);            /* 从第一声开始播 SOS */
 void BEEP_SosStop(void);             /* 立即停止并静音 */
-void BEEP_Tick(void);                /* 1ms 定时中断里调用，推进节奏 */
+void BEEP_Tick(void);                /* SysTick 1ms 中断里调用，推进节奏 */
 
 #endif /* __BEEP_H */

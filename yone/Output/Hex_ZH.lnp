@@ -13,7 +13,7 @@
 "..\..\output\led.o"
 "..\..\output\stm32f10x_it.o"
 "..\..\output\key.o"
-"..\..\output\tim.o"
+"..\..\output\systick.o"
 "..\..\output\usart.o"
 --library_type=microlib --strict --scatter "..\..\Output\Hex_ZH.sct"
 --summary_stderr --info summarysizes --map --xref --callgraph --symbols

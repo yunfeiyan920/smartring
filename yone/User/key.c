@@ -84,7 +84,7 @@ void EXTI0_IRQHandler(void)
 }
 
 /* K2(PC13)：切换 蜂鸣器 SOS（三短 三长 三短）播放 / 停止
- * 播放由 TIM2 的 1ms 节拍推进，中断里只负责开和停，不阻塞
+ * 播放由 SysTick 的 1ms 节拍推进，中断里只负责开和停，不阻塞
  */
 void EXTI15_10_IRQHandler(void)
 {

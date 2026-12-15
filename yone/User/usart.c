@@ -1,16 +1,17 @@
 #include "usart.h"
 #include "led.h"
 #include "beep.h"
-#include "tim.h"
+#include "systick.h"
 
 /* 串口收到的命令表，上电和发 '?' 时打印一遍 */
 static const char USART_HelpText[] =
     "---- command list ----\r\n"
-    " 1-7 : fixed color  R G B Y P C W\r\n"
-    " 0   : LED off\r\n"
-    " A   : auto 7-color cycle on/off\r\n"
-    " B   : buzzer SOS on/off\r\n"
-    " ?   : print this list\r\n"
+    " 1 : LED on   (7-color cycle)\r\n"
+    " 2 : LED off\r\n"
+    " 3 : BEEP on  (SOS)\r\n"
+    " 4 : BEEP off\r\n"
+    " 5 : all off\r\n"
+    " ? : print this list\r\n"
     "----------------------\r\n";
 
 /* ===== 接收：只保留最后一个字节 =====
@@ -21,17 +22,6 @@ static const char USART_HelpText[] =
 static volatile uint8_t  s_rx_last    = 0;   /* 最近收到的那个字节 */
 static volatile uint8_t  s_rx_pending = 0;   /* 1 = 有没处理的输入 */
 static volatile uint32_t s_rx_stamp   = 0;   /* 最近收到字节的时刻（ms） */
-
-/* 小写转大写，命令不区分大小写 */
-static uint8_t USART_ToUpper(uint8_t c)
-{
-    if (c >= 'a' && c <= 'z')
-    {
-        return (uint8_t)(c - 'a' + 'A');
-    }
-
-    return c;
-}
 
 void USART1_Init(uint32_t baud)
 {
@@ -64,7 +54,7 @@ void USART1_Init(uint32_t baud)
     /* 只开接收中断：每收到一个字节进一次 USART1_IRQHandler */
     USART_ITConfig(USART1, USART_IT_RXNE, ENABLE);
 
-    /* 抢占 1，子优先级 2：低于跑灯/蜂鸣器节拍（1/0），不打断 1ms 时基 */
+    /* 抢占 1，子优先级 2：高于 SysTick 时基（3/3），但不打断按键中断 */
     NVIC_InitStruct.NVIC_IRQChannel                   = USART1_IRQn;
     NVIC_InitStruct.NVIC_IRQChannelPreemptionPriority  = 1;
     NVIC_InitStruct.NVIC_IRQChannelSubPriority         = 2;
@@ -94,64 +84,47 @@ void USART_SendString(const char *str)
     }
 }
 
-/* 命令解析：主循环里调用，收到什么就动手做什么 */
+/* 命令解析：主循环里调用，收到什么就动手做什么
+ *   1 灯亮   2 灯灭   3 蜂鸣器响   4 蜂鸣器停   5 全部关闭   ? 命令表
+ */
 void USART_Cmd_Handler(uint8_t ch)
 {
-    uint8_t idx;
-    uint8_t cmd = USART_ToUpper(ch);
-
-    /* 回车、换行、空格不当命令（也不回显，因为回显只针对最后一个有效字节） */
-    if (ch == '\r' || ch == '\n' || ch == ' ')
+    switch (ch)
     {
-        return;
-    }
+        case '1':
+            /* 灯亮：进入七色自动循环，并立刻显示当前颜色，不等下一个节拍 */
+            g_led_run = 1;
+            LED_SetColor(LED_ColorTable[g_color_idx][0],
+                         LED_ColorTable[g_color_idx][1],
+                         LED_ColorTable[g_color_idx][2]);
+            USART_SendString(" -> LED ON\r\n");
+            break;
 
-    /* 1~7：固定颜色，先停掉自动循环 */
-    if (ch >= '1' && ch <= '7')
-    {
-        idx = (uint8_t)(ch - '1');
-        g_led_run   = 0;
-        g_color_idx = idx;
-        LED_SetColor(LED_ColorTable[idx][0],
-                     LED_ColorTable[idx][1],
-                     LED_ColorTable[idx][2]);
-        return;
-    }
-
-    /* 除了 '?' 打印命令表，其余命令都只干活、不另外打印文字，
-     * 这样串口上只会多出"最后一个字节"这一行，和老师那版一样干净
-     */
-    switch (cmd)
-    {
-        case '0':
+        case '2':
+            /* 灯灭：停掉自动循环，三个 IO 全拉高（共阳极熄灭） */
             g_led_run = 0;
             LED_Off();
+            USART_SendString(" -> LED OFF\r\n");
             break;
 
-        case 'A':
-            g_led_run = (uint8_t)(!g_led_run);
-            if (g_led_run)
-            {
-                /* 打开后立刻显示当前颜色，不等下一节拍 */
-                LED_SetColor(LED_ColorTable[g_color_idx][0],
-                             LED_ColorTable[g_color_idx][1],
-                             LED_ColorTable[g_color_idx][2]);
-            }
-            else
-            {
-                LED_Off();
-            }
+        case '3':
+            /* 蜂鸣器响：节奏由 SysTick 每 1ms 推进，这里只负责启动 */
+            BEEP_SosStart();
+            USART_SendString(" -> BEEP ON\r\n");
             break;
 
-        case 'B':
-            if (g_beep_on)
-            {
-                BEEP_SosStop();
-            }
-            else
-            {
-                BEEP_SosStart();
-            }
+        case '4':
+            /* 蜂鸣器停：立即拉灭，并清掉节奏进度 */
+            BEEP_SosStop();
+            USART_SendString(" -> BEEP OFF\r\n");
+            break;
+
+        case '5':
+            /* 全部关闭：灯灭 + 蜂鸣器停，两个状态一起复位 */
+            g_led_run = 0;
+            LED_Off();
+            BEEP_SosStop();
+            USART_SendString(" -> ALL OFF\r\n");
             break;
 
         case '?':
@@ -160,7 +133,7 @@ void USART_Cmd_Handler(uint8_t ch)
             break;
 
         default:
-            /* 不认识的字符：不回话，等下一个输入 */
+            /* 不认识的字符：不动作，等下一个输入 */
             break;
     }
 }
@@ -220,6 +193,6 @@ void USART_Poll(void)
     ch = s_rx_last;
     s_rx_pending = 0;
 
-    USART_SendByte(ch);        /* 回显最后一个字节，现象和老师 Task06 一致 */
+    USART_SendByte(ch);        /* 回显最后一个字节，上位机看得见下位机收到了 */
     USART_Cmd_Handler(ch);     /* 再按命令控制七色灯 / 蜂鸣器 */
 }

@@ -513,9 +513,9 @@
               <FilePath>..\..\User\key.c</FilePath>
             </File>
             <File>
-              <FileName>tim.c</FileName>
+              <FileName>systick.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\..\User\tim.c</FilePath>
+              <FilePath>..\..\User\systick.c</FilePath>
             </File>
             <File>
               <FileName>usart.c</FileName>

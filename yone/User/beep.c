@@ -65,7 +65,7 @@ void BEEP_SosStop(void)
     BEEP_Off();
 }
 
-/* TIM2 里每 1ms 调一次，走完一段就切到下一段 */
+/* SysTick 里每 1ms 调一次，走完一段就切到下一段 */
 void BEEP_Tick(void)
 {
     if (g_beep_on == 0)

@@ -23,6 +23,6 @@ extern volatile uint8_t g_color_idx;  /* 当前颜色下标 0~6 */
 void LED_Init(void);
 void LED_Off(void);
 void LED_SetColor(uint8_t r, uint8_t g, uint8_t b);
-void LED_StepTick(void);              /* 定时器节拍调用：跑灯状态下切下一色 */
+void LED_StepTick(void);              /* SysTick 节拍调用：跑灯状态下切下一色 */
 
 #endif /* __LED_H */

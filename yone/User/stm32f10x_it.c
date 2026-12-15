@@ -47,12 +47,10 @@ void PendSV_Handler(void)
 {
 }
 
-/* 本工程使用 TIM2 做跑灯节拍，未使用 SysTick，这里保留空实现 */
-void SysTick_Handler(void)
-{
-}
-
-/* 外部中断 EXTI0 / EXTI15_10 和定时器 TIM2 的中断服务函数
- * 分别写在 key.c 和 tim.c 中，不要在本文件重复定义，
- * 否则链接会报 multiply defined symbol。
+/* 注意：SysTick_Handler 写在 systick.c 里（本工程用 SysTick 做 1ms 时基），
+ * 这里千万不能再写一个空的 SysTick_Handler，否则链接报
+ * "multiply defined symbol SysTick_Handler"。
+ *
+ * 同理，外部中断 EXTI0 / EXTI15_10 写在 key.c，
+ * USART1 接收中断写在 usart.c，都不要在本文件重复定义。
  */

@@ -31,4 +31,4 @@
 ..\..\output\usart.o: ..\..\Libraries\FWlib\inc\misc.h
 ..\..\output\usart.o: ..\..\User\led.h
 ..\..\output\usart.o: ..\..\User\beep.h
-..\..\output\usart.o: ..\..\User\tim.h
+..\..\output\usart.o: ..\..\User\systick.h

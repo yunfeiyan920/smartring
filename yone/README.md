@@ -1,69 +1,101 @@
-# 中断控制七色灯 + 蜂鸣器（STM32F103，野火指南者）
+# SysTick 时基 + 上位机串口控制七色灯 / 蜂鸣器（STM32F103，野火指南者）
 
-## 一、功能
+本版在上一版（TIM2 更新中断 + 串口中断）基础上改造：
 
-### Task05：按键中断（保留）
+- 时基从 **TIM2 更新中断** 换成 **内核自带的 SysTick**，1ms 一次，不占用任何外设定时器；
+- 串口命令改成上位机发 **1 / 2 / 3 / 4 / 5**，直接控制灯和蜂鸣器的开关；
+- 已用 Keil 命令行编译通过：**0 Error(s), 0 Warning(s)**，`Output\Hex_ZH.hex` 已重新生成。
 
-| 按键 | 动作 | 现象 |
-|------|------|------|
-| K1（PA0） | 按一下 | RGB 灯开始七色循环（连续变化） |
-| K1（PA0） | 再按一下 | 灯灭 |
-| K2（PC13） | 按一下 | 蜂鸣器循环播 SOS（三短 三长 三短） |
-| K2（PC13） | 再按一下 | 停止 |
+## 一、上位机命令（串口助手，115200 8-N-1）
 
-### Task06：串口接收中断（本次新增）
+| 上位机发送 | 下位机动作 | 串口回显 |
+|-----------|-----------|---------|
+| `1` | 七色灯亮：红→绿→蓝→黄→紫→青→白，每 400ms 换一色，循环 | `1 -> LED ON` |
+| `2` | 七色灯灭 | `2 -> LED OFF` |
+| `3` | 蜂鸣器响：SOS 节奏（三短 三长 三短）循环 | `3 -> BEEP ON` |
+| `4` | 蜂鸣器停（立即静音，节奏进度清零） | `4 -> BEEP OFF` |
+| `5` | 全部关闭：灯灭 + 蜂鸣器停 | `5 -> ALL OFF` |
+| `?` | 打印命令表 | 命令表 |
 
-串口 1（PA9/PA10，板载 CH340，115200 8-N-1）。**一串输入只认最后一个字节**：
+上电串口打印：
 
-- `USART1_IRQHandler` 只把最新字节盖到 `s_rx_last`，记下时刻，几微秒返回（不丢字节，也不回话）；
-- 主循环 `USART_Poll()` 发现线路上安静 `USART_TAIL_MS`（50ms）没有新字节，才认为这串输入结束，
-  只回显、只执行最后一个字节。
+```
+==== SysTick timebase + USART1 remote control ====
+Baud 115200 8-N-1.
+1:LED ON  2:LED OFF  3:BEEP ON  4:BEEP OFF  5:ALL OFF
+KEY1 toggles LED, KEY2 toggles BEEP. Send '?' for help
+```
 
-| 输入 | 现象 |
+上电默认：灯灭、蜂鸣器静音。勾不勾"发送新行"都可以，`\r` `\n` 空格在中断里就被丢掉。
+
+按键功能（上一版 Task05）保留：
+
+| 按键 | 动作 |
 |------|------|
-| `123` | 只回 `3`，灯变蓝 |
-| `345` | 只回 `5`，灯变青 |
-| `A` | 回 `A`，七色自动循环开/关 |
-| `B` | 回 `B`，蜂鸣器 SOS 开/停 |
+| K1（PA0） | 按一下灯亮（七色循环），再按一下灭 |
+| K2（PC13） | 按一下蜂鸣器 SOS 响，再按一下停 |
 
-| 串口发送 | 动作 |
-|----------|------|
-| `1`~`7` | 固定点亮 红 / 绿 / 蓝 / 黄 / 紫 / 青 / 白（自动循环自动关闭） |
-| `0` | 灯灭 |
-| `A` | 七色自动循环 开 / 关（与 K1 同一套逻辑） |
-| `B` | 蜂鸣器 SOS 播放 / 停止（与 K2 同一套逻辑） |
-| `?` | 打印命令表（唯一会额外输出文字的字符） |
+## 二、SysTick 是怎么用的
 
-上电串口会打印：
+SysTick 是 Cortex-M3 内核自带的 24 位递减计数器，**不属于任何外设**，所以用掉它不占用 TIM1~TIM8。
 
-```
-==== Task06 USART1 RXNE interrupt echo ====
-Baud 115200 8-N-1. Type a char, MCU echoes it back.
-KEY1 toggles LED, KEY2 toggles BEEP (task5 kept).
-Commands: 1-7 color, 0 off, A auto, B buzzer, ? help
+```c
+SysTick->LOAD = (SystemCoreClock / 1000) - 1U;   /* 72MHz / 1000 = 72000 个计数 = 1ms */
+SysTick->VAL  = 0;                               /* 清当前计数值 */
+SysTick->CTRL = SysTick_CTRL_CLKSOURCE_Msk |     /* 时钟源 = HCLK，不分频 */
+                SysTick_CTRL_TICKINT_Msk   |     /* 计到 0 触发中断 */
+                SysTick_CTRL_ENABLE_Msk;         /* 启动 */
 ```
 
-上电默认：灯灭、蜂鸣器停。跑灯节拍由 TIM2 更新中断驱动，按键由外部中断（EXTI）响应，
-串口接收由 USART1 的 RXNE 接收中断响应，回显和命令执行在主循环里做。
+重装值直接由 `SystemCoreClock` 算出来，主频怎么改都不用动这段代码，时基不会像手算预分频那样有累积误差。
 
-## 二、文件拆分（灯 = led，蜂鸣器 = beep，串口 = usart）
+`SysTick_Handler`（1ms 一次）里只做三件事，都是"数数"，没有一个死等：
+
+1. `g_ms_tick++`：全局毫秒计数，串口靠它判断"这串输入发完没有"；
+2. `BEEP_Tick()`：推进 SOS 节奏（响/停多少毫秒全靠它递减）；
+3. 数到 400ms 调一次 `LED_StepTick()`，切下一种颜色。
+
+另外提供一个 `SysTick_DelayMs()`，基于 `g_ms_tick` 做阻塞延时。**只能在主循环里用**，中断里调用会因为 SysTick 优先级最低而永远等不到计数变化，直接卡死。
+
+## 三、中断分配
+
+| 中断 | 抢占 / 子 | 干什么 |
+|------|----------|--------|
+| SysTick_IRQn | 3 / 3（最低） | 1ms 时基：毫秒计数、SOS 节奏、每 400ms 换色 |
+| EXTI0_IRQn | 1 / 1 | K1 切换灯亮/灭 |
+| EXTI15_10_IRQn | 1 / 1 | K2 切换蜂鸣器 |
+| USART1_IRQn | 1 / 2 | 收到一个字节 → 记到 `s_rx_last`，几微秒返回 |
+
+SysTick 给最低优先级，1ms 心跳不会打断串口收字节和按键响应；反过来串口、按键可以随时打断它。
+
+## 四、串口为什么要"只取最后一个字节"
+
+115200 8-N-1 下一个字节只占约 87µs。如果中断里既回显又打印状态行（十几个字节，1~2ms），这期间 CPU 卡在 `while(TXE)` 上，后面的字节没人读 DR → **ORE 溢出**，硬件直接丢字节。
+
+所以接收流程是：
+
+1. `USART1_IRQHandler` 只做 `s_rx_last = DR; s_rx_stamp = g_ms_tick;`，几微秒返回，一个字节都不丢；
+2. 主循环 `USART_Poll()` 发现距上次收到字节已超过 `USART_TAIL_MS`（50ms），判定这串输入结束；
+3. 回显并执行 `s_rx_last` 这一个字节，前面的全丢掉（发 `123` 只认 `3`）。
+
+## 五、文件结构
 
 ```
 User/
-├── main.c          入口：初始化 + 上电打印 + 主循环里调 USART_Poll()
-├── led.h / led.c   RGB 灯驱动、七色表、跑灯状态与切色
-├── beep.h / beep.c 蜂鸣器驱动、SOS 节奏表
-├── key.h / key.c   按键外部中断（K1 / K2）
-├── tim.h / tim.c   TIM2 1ms 节拍中断（跑灯换色 + 蜂鸣器节奏）
-├── usart.h / usart.c USART1 初始化、环形缓冲、回显、命令解析
-├── stm32f10x_it.c  内核异常处理（不含外设中断，避免重复定义）
+├── main.c            入口：初始化 + 上电打印 + 主循环调 USART_Poll()
+├── systick.h/.c      SysTick 1ms 时基（替代原来的 tim.c）、毫秒延时
+├── led.h/.c          RGB 灯驱动、七色表、跑灯状态与切色
+├── beep.h/.c         蜂鸣器驱动、SOS 节奏表
+├── key.h/.c          按键外部中断（K1 / K2）
+├── usart.h/.c        USART1 初始化、接收、回显、命令解析
+├── stm32f10x_it.c    内核异常处理（不含外设中断，也没有 SysTick_Handler）
 └── stm32f10x_conf.h
 ```
 
-## 三、引脚（对照原理图）
+## 六、引脚（对照原理图）
 
 | 功能 | 引脚 | 电平 / 触发 |
-|------|------|------|
+|------|------|------------|
 | LED_R | PB5 | 共阳极，低电平点亮 |
 | LED_G | PB0 | 同上 |
 | LED_B | PB1 | 同上 |
@@ -75,68 +107,31 @@ User/
 
 七色顺序：红 → 绿 → 蓝 → 黄 → 紫 → 青 → 白。
 
-## 四、中断分配
+## 七、本次改了什么
 
-| 中断 | 抢占 / 子优先级 | 干什么 |
-|------|----------------|--------|
-| TIM2_IRQn | 1 / 0 | 1ms 时基：推进 SOS 节奏、每 400ms 切一色 |
-| EXTI0_IRQn | 1 / 1 | K1 切换跑灯 |
-| EXTI15_10_IRQn | 1 / 1 | K2 切换蜂鸣器 SOS |
-| USART1_IRQn | 1 / 2 | 收到字节 → 只更新"最后一个字节"，立即返回 |
-
-同抢占级不互相打断，USART 不会破坏 1ms 节拍。
-
-## 五、本次修改点
-
-1. 新增 `User/usart.c`、`User/usart.h`：USART1 初始化（PA9/PA10、115200 8-N-1）、
-   发送函数、命令解析、`USART1_IRQHandler`。
-2. `main.c` 增加 `USART1_Init(USART1_BAUD)` 和上电说明打印（放在最后初始化），
-   主循环里加 `USART_Poll()`。
-3. 工程里补注册 `stm32f10x_usart.c`（FWLB 分组）和 `usart.c`（USER 分组）。
-4. 中断服务函数只在一个地方定义：`USART1_IRQHandler` 在 `usart.c`，
-   `EXTI0/EXTI15_10` 在 `key.c`，`TIM2` 在 `tim.c`，`stm32f10x_it.c` 里不再写它们。
-5. 接收逻辑改成"只保留最后一个字节"：中断里用 `s_rx_last` 覆盖写入，主循环等线路
-   安静 `USART_TAIL_MS` 后再回显和执行，回显只出最后一个字节，命令也只执行它一个。
-6. `tim.c` 增加全局 `g_ms_tick`（1ms 计数），给串口的"输入是否结束"判断当时间基准。
-7. 除 `?` 之外，命令执行后不再打印"-> LED: XXX"之类的状态行，串口上只有最后一个字节。
-
-## 六、工程配置（已写入 .uvprojx）
-
-- 芯片：STM32F103ZE（大容量 HD），启动文件 `startup_stm32f10x_hd.s`
-- 宏定义：`STM32F10X_HD, USE_STDPERIPH_DRIVER`
-- 头文件路径含 `..\..\User`
-- USER 分组：`main.c、beep.c、led.c、key.c、tim.c、usart.c、stm32f10x_it.c`
-- FWLB 分组：`misc.c、stm32f10x_gpio.c、stm32f10x_rcc.c、stm32f10x_exti.c、stm32f10x_tim.c、stm32f10x_usart.c`
-
-## 七、为什么要"只取最后一个"
-
-115200、8-N-1 下一个字节只占约 87µs，调试助手把 `123` 几乎一口气打进接收端。
-如果中断里既回显又打印状态行（十几个字节，1~2ms），这期间 CPU 卡在 `while(TXE)` 上，
-后面的字节没人读 DR → **ORE 溢出**，硬件直接丢字节。老师那版"只回一个"、之前那版
-"回 1 和 2"，本质都是这个溢出。
-
-现在的做法是"不抢时间、只要最后结果"：
-
-1. 中断里只做 `s_rx_last = DR; s_rx_stamp = g_ms_tick;`，几微秒返回，一个字节都不丢；
-2. 主循环发现距离上一次收到字节已超过 `USART_TAIL_MS`（50ms），判定这串输入结束；
-3. 回显并执行 `s_rx_last` 这一个字节，前面的全丢掉。
-
-回车、换行、空格在中断里就被跳过，避免勾了"发送新行"时最后一个字节被 `\n` 顶掉。
+1. **新增 `User/systick.c` / `systick.h`**：SysTick 配 1ms 中断，里面放全局 `g_ms_tick`、`BEEP_Tick()`、`LED_StepTick()` 的打拍逻辑。
+2. **删除 `User/tim.c` / `tim.h`**：TIM2 的 1ms 中断整段去掉，TIM2 空出来以后可以做 PWM 调光、输入捕获。
+3. **`stm32f10x_it.c` 删掉空的 `SysTick_Handler`**：不改这里会和 `systick.c` 里的同名函数撞车，链接报 `multiply defined symbol SysTick_Handler`。
+4. **`usart.c` 命令表重写**：1 灯亮、2 灯灭、3 蜂鸣器响、4 蜂鸣器停、5 全部关闭，`?` 打命令表；`g_ms_tick` 的来源从 `tim.h` 改成 `systick.h`。
+5. **`main.c`**：`TIM2_Step_Init()` → `SysTick_Init()`，上电打印换成新命令说明。
+6. **`.uvprojx`**：USER 分组里 `tim.c` 换成 `systick.c`。
 
 ## 八、参数调整
 
-- **换色节奏**：`tim.c` 中 `LED_STEP_MS`（当前 400ms 一色）。
-- **SOS 速度**：`beep.h` 中 `SOS_UNIT_MS`（当前 200ms 一个单位）。
-- **波特率**：`usart.h` 中 `USART1_BAUD`（当前 115200），调试助手要设成一样。
-- **输入结束判据**：`usart.h` 中 `USART_TAIL_MS`（当前 50ms，越小反应越快，太小时
-  手打两个字符会被当成两次输入）。
-- **消抖时长**：`key.c` 中 `Key_Delay(10)` 的数值。
+| 想改什么 | 改哪里 |
+|---------|--------|
+| 换色快慢 | `systick.c` 的 `LED_STEP_MS`（当前 400ms 一色） |
+| SOS 节奏快慢 | `beep.h` 的 `SOS_UNIT_MS`（当前 200ms 一个单位） |
+| 想要常鸣不要 SOS | `usart.c` 里把 `BEEP_SosStart()` 换成 `BEEP_On()`，`BEEP_SosStop()` 换成 `BEEP_Off()` |
+| 波特率 | `usart.h` 的 `USART1_BAUD`，上位机要改成一样 |
+| 输入结束判据 | `usart.h` 的 `USART_TAIL_MS`（当前 50ms，越小反应越快） |
+| 消抖时长 | `key.c` 里 `Key_Delay(10)` 的数值 |
 
-## 九、如果编译仍报错
+## 九、上板验证
 
-| 报错 | 处理 |
-|------|------|
-| `multiply defined symbol USART1_IRQHandler` | 确认 `stm32f10x_it.c` 里没再写这个函数 |
-| `cannot open source input file "usart.h"` | 确认 `Options → C/C++ → Include Paths` 含 `..\..\User` |
-| `Undefined symbol USART_Init / USART_Cmd` | 确认 `stm32f10x_usart.c` 已加入 FWLB 分组并编译 |
-| 串口助手收不到上电说明 | 波特率 / COM 口对不上，或 PA9、PA10 没接到 CH340 |
+1. Keil 打开 `Project\RVMDK（uv4）\iSO-STM32.uvprojx`，编译（0 error 0 warning），下载 `Output\Hex_ZH.hex`；
+2. 串口助手选 CH340 对应的 COM 口，115200 8-N-1，打开串口应看到上电说明；
+3. 发 `1` → 灯开始七色循环，回显 `1 -> LED ON`；
+4. 发 `3` → 蜂鸣器滴滴滴（三短三长三短），回显 `3 -> BEEP ON`；
+5. 发 `5` → 灯灭、蜂鸣器停，回显 `5 -> ALL OFF`；
+6. 再单独发 `2` / `4` 分别验证灯、蜂鸣器的独立开关。
