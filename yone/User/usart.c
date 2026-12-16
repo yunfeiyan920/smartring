@@ -1,6 +1,7 @@
 #include "usart.h"
 #include "led.h"
 #include "beep.h"
+#include "dht11.h"
 #include "systick.h"
 
 /* 串口收到的命令表，上电和发 '?' 时打印一遍 */
@@ -11,6 +12,7 @@ static const char USART_HelpText[] =
     " 3 : BEEP on  (SOS)\r\n"
     " 4 : BEEP off\r\n"
     " 5 : all off\r\n"
+    " 6 : read DHT11 now\r\n"
     " ? : print this list\r\n"
     "----------------------\r\n";
 
@@ -85,7 +87,8 @@ void USART_SendString(const char *str)
 }
 
 /* 命令解析：主循环里调用，收到什么就动手做什么
- *   1 灯亮   2 灯灭   3 蜂鸣器响   4 蜂鸣器停   5 全部关闭   ? 命令表
+ *   1 灯亮   2 灯灭   3 蜂鸣器响   4 蜂鸣器停   5 全部关闭
+ *   6 立即读一次 DHT11    ? 命令表
  */
 void USART_Cmd_Handler(uint8_t ch)
 {
@@ -125,6 +128,11 @@ void USART_Cmd_Handler(uint8_t ch)
             LED_Off();
             BEEP_SosStop();
             USART_SendString(" -> ALL OFF\r\n");
+            break;
+
+        case '6':
+            /* 立刻读一次温湿度（不等 2s 的自动周期），读完直接打印 */
+            DHT11_Report();
             break;
 
         case '?':

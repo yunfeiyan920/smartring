@@ -33,3 +33,4 @@
 ..\..\output\main.o: ..\..\User\key.h
 ..\..\output\main.o: ..\..\User\systick.h
 ..\..\output\main.o: ..\..\User\usart.h
+..\..\output\main.o: ..\..\User\dht11.h
