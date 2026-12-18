@@ -1,4 +1,5 @@
 ..\..\output\main.o: ..\..\User\main.c
+..\..\output\main.o: ..\..\User\app_config.h
 ..\..\output\main.o: ..\..\Libraries\CMSIS\stm32f10x.h
 ..\..\output\main.o: ..\..\Libraries\CMSIS\core_cm3.h
 ..\..\output\main.o: C:\Keil_v5\ARM\ARMCC\Bin\..\include\stdint.h
@@ -38,8 +39,11 @@
 ..\..\output\main.o: ..\..\Libraries\FreeRTOS\include\mpu_wrappers.h
 ..\..\output\main.o: ..\..\Libraries\FreeRTOS\include\task.h
 ..\..\output\main.o: ..\..\Libraries\FreeRTOS\include\list.h
-..\..\output\main.o: ..\..\User\led.h
-..\..\output\main.o: ..\..\User\beep.h
-..\..\output\main.o: ..\..\User\key.h
-..\..\output\main.o: ..\..\User\usart.h
-..\..\output\main.o: ..\..\User\dht11.h
+..\..\output\main.o: ..\..\Libraries\FreeRTOS\include\queue.h
+..\..\output\main.o: ..\..\Libraries\FreeRTOS\include\semphr.h
+..\..\output\main.o: ..\..\User\bsp_led.h
+..\..\output\main.o: ..\..\User\bsp_beep.h
+..\..\output\main.o: ..\..\User\bsp_exti.h
+..\..\output\main.o: ..\..\User\bsp_usart.h
+..\..\output\main.o: ..\..\User\bsp_delay.h
+..\..\output\main.o: ..\..\User\bsp_dht11.h

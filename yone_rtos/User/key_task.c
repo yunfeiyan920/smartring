@@ -1,0 +1,89 @@
+#include "app_config.h"
+#include "bsp_exti.h"
+#include "bsp_led.h"
+#include "bsp_beep.h"
+
+/* 消抖：收到中断事件后先等 20ms，再确认一次电平 */
+#define KEY_DEBOUNCE_MS     ( 20 )
+/* 连按保护：同一个键 200ms 内的重复事件直接丢掉 */
+#define KEY_REPEAT_MS       ( 200 )
+
+static uint8_t KEY_IsPressed(uint8_t key_id)
+{
+    if (key_id == APP_KEY_ID_K1)
+    {
+        /* 上拉输入，按下为低电平 */
+        return (GPIO_ReadInputDataBit(BSP_KEY1_PORT, BSP_KEY1_PIN) == Bit_RESET) ? 1 : 0;
+    }
+
+    return (GPIO_ReadInputDataBit(BSP_KEY2_PORT, BSP_KEY2_PIN) == Bit_RESET) ? 1 : 0;
+}
+
+/* ===== 任务 2：按键 =====
+ * EXTI 中断只负责往队列里丢一个键号，这边阻塞等；
+ * 等到了先睡 20ms（抖动早过去了）再确认电平，确认按下才动业务。
+ * 和串口命令是同一套动作：K1 开关灯，K2 开关蜂鸣器。
+ */
+void key_task(void *pvParameters)
+{
+    uint8_t    key_id;
+    TickType_t last_k1 = 0;
+    TickType_t last_k2 = 0;
+    TickType_t now;
+    TickType_t last;
+
+    (void)pvParameters;
+
+    for (;;)
+    {
+        if (xQueueReceive(g_key_event_queue, &key_id, portMAX_DELAY) != pdPASS)
+        {
+            continue;
+        }
+
+        vTaskDelay(pdMS_TO_TICKS(KEY_DEBOUNCE_MS));
+
+        if (KEY_IsPressed(key_id) == 0)
+        {
+            continue;                       /* 只是抖了一下，没真按 */
+        }
+
+        now  = xTaskGetTickCount();
+        last = (key_id == APP_KEY_ID_K1) ? last_k1 : last_k2;
+
+        if ((TickType_t)(now - last) < pdMS_TO_TICKS(KEY_REPEAT_MS))
+        {
+            continue;                       /* 按太快，当重复事件丢掉 */
+        }
+
+        if (key_id == APP_KEY_ID_K1)
+        {
+            last_k1 = now;
+
+            if (g_led_run == 0)
+            {
+                g_led_run = 1;
+                BSP_LED_SetIndex(g_color_idx);
+            }
+            else
+            {
+                g_led_run = 0;
+                BSP_LED_Off();
+            }
+        }
+        else
+        {
+            last_k2 = now;
+
+            if (g_beep_on == 0)
+            {
+                g_beep_on = 1;
+            }
+            else
+            {
+                g_beep_on = 0;
+                BSP_BEEP_Off();
+            }
+        }
+    }
+}
