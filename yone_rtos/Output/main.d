@@ -41,9 +41,11 @@
 ..\..\output\main.o: ..\..\Libraries\FreeRTOS\include\list.h
 ..\..\output\main.o: ..\..\Libraries\FreeRTOS\include\queue.h
 ..\..\output\main.o: ..\..\Libraries\FreeRTOS\include\semphr.h
+..\..\output\main.o: ..\..\User\app_gui.h
 ..\..\output\main.o: ..\..\User\bsp_led.h
 ..\..\output\main.o: ..\..\User\bsp_beep.h
 ..\..\output\main.o: ..\..\User\bsp_exti.h
 ..\..\output\main.o: ..\..\User\bsp_usart.h
 ..\..\output\main.o: ..\..\User\bsp_delay.h
 ..\..\output\main.o: ..\..\User\bsp_dht11.h
+..\..\output\main.o: ..\..\User\bsp_ili9341_lcd.h

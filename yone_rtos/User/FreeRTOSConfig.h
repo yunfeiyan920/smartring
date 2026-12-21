@@ -23,7 +23,7 @@ extern uint32_t SystemCoreClock;
 #define configUSE_TIME_SLICING                  1
 #define configUSE_TASK_NOTIFICATIONS            1
 #define configUSE_MUTEXES                       1   /* 串口打印互斥用 */
-#define configUSE_RECURSIVE_MUTEXES             0
+#define configUSE_RECURSIVE_MUTEXES             1   /* emWin 的 GUI_X_Lock 会嵌套加锁，必须支持递归互斥量 */
 #define configUSE_COUNTING_SEMAPHORES           0
 #define configUSE_QUEUE_SETS                    0
 #define configQUEUE_REGISTRY_SIZE               0
@@ -40,7 +40,7 @@ extern uint32_t SystemCoreClock;
 
 /* ---------- 钩子 ---------- */
 #define configUSE_IDLE_HOOK                     0
-#define configUSE_TICK_HOOK                     0
+#define configUSE_TICK_HOOK                     1   /* 用 tick 钩子点灯当心跳：节拍在走 = 蓝灯慢闪 */
 #define configCHECK_FOR_STACK_OVERFLOW          2   /* 任务名 + 栈尾标记双重检查 */
 #define configUSE_MALLOC_FAILED_HOOK            1
 
@@ -76,7 +76,9 @@ extern uint32_t SystemCoreClock;
 #define configMAX_SYSCALL_INTERRUPT_PRIORITY \
     ( configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY << ( 8 - configPRIO_BITS ) )
 
-#define configASSERT( x )   if( ( x ) == 0 ) { taskDISABLE_INTERRUPTS(); for( ;; ); }
+/* 断言失败不要闷着死等：闪白灯，一眼能看出来是"代码里的断言"而不是硬件卡住 */
+extern void BSP_LED_FaultSignal(void);
+#define configASSERT( x )   if( ( x ) == 0 ) { BSP_LED_FaultSignal(); }
 
 /* ============================================================
  * 把三个内核异常挂到 FreeRTOS 移植层（port.c 里的函数改名）

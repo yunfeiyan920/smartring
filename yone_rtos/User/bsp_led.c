@@ -56,3 +56,25 @@ void BSP_LED_SetIndex(uint8_t idx)
                      s_color_table[idx][1],
                      s_color_table[idx][2]);
 }
+
+/* ===== 致命错误信号：白光快速闪烁，一直闪 =====
+ * 用在所有"程序已经不该继续往下走"的地方：
+ *   HardFault / 栈溢出 / 堆内存申请失败 / configASSERT / 任务创建失败
+ * 用空循环延时，不依赖定时器、不依赖调度器、不依赖串口，
+ * 哪怕在中断里、在调度器起来之前也能正常闪。
+ */
+void BSP_LED_FaultSignal(void)
+{
+    volatile uint32_t j;
+
+    BSP_LED_Init();                     /* 异常可能发生在 GPIO 配置之前，先配好 */
+
+    for (;;)
+    {
+        BSP_LED_SetColor(0, 0, 0);      /* 白 */
+        for (j = 0; j < 1200000ul; j++) { }
+
+        BSP_LED_Off();                  /* 灭 */
+        for (j = 0; j < 1200000ul; j++) { }
+    }
+}

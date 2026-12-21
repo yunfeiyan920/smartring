@@ -20,4 +20,9 @@ void BSP_LED_SetColor(uint8_t r, uint8_t g, uint8_t b);
 /* 按七色表下标点亮：0 红 1 绿 2 蓝 3 黄 4 紫 5 青 6 白 */
 void BSP_LED_SetIndex(uint8_t idx);
 
+/* 致命错误信号：白光快速闪烁（不返回）
+ * 内核异常、任务栈溢出、堆内存不足、configASSERT 失败、任务创建失败都会进这里
+ */
+void BSP_LED_FaultSignal(void);
+
 #endif /* __BSP_LED_H */

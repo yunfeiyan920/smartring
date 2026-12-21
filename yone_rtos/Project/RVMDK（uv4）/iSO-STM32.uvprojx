@@ -7,7 +7,7 @@
 
   <Targets>
     <Target>
-      <TargetName>Task09_FreeRTOSMulti</TargetName>
+      <TargetName>Task10_EmWinSmartBandUI</TargetName>
       <ToolsetNumber>0x4</ToolsetNumber>
       <ToolsetName>ARM-ADS</ToolsetName>
       <TargetOption>
@@ -139,7 +139,7 @@
           <Target>
             <UseTarget>1</UseTarget>
             <LoadApplicationAtStartup>1</LoadApplicationAtStartup>
-            <RunToMain>0</RunToMain>
+            <RunToMain>1</RunToMain>
             <RestoreBreakpoints>1</RestoreBreakpoints>
             <RestoreWatchpoints>1</RestoreWatchpoints>
             <RestoreMemoryDisplay>1</RestoreMemoryDisplay>
@@ -175,7 +175,7 @@
             <Capability>1</Capability>
             <DriverSelection>4099</DriverSelection>
           </Flash1>
-          <bUseTDR>0</bUseTDR>
+          <bUseTDR>1</bUseTDR>
           <Flash2>Segger\JL2CM3.dll</Flash2>
           <Flash3></Flash3>
           <Flash4></Flash4>
@@ -369,7 +369,7 @@
               <MiscControls></MiscControls>
               <Define>STM32F10X_HD, USE_STDPERIPH_DRIVER</Define>
               <Undefine></Undefine>
-              <IncludePath>..\..\Libraries\CMSIS;..\..\User;..\..\Libraries\FWlib\inc;..\..\Libraries\FreeRTOS\include;..\..\Libraries\FreeRTOS\port</IncludePath>
+              <IncludePath>..\..\Libraries\CMSIS;..\..\User;..\..\Libraries\FWlib\inc;..\..\Libraries\FreeRTOS\include;..\..\Libraries\FreeRTOS\port;..\..\Libraries\STemWin\inc;..\..\Libraries\STemWin\Config</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -482,6 +482,11 @@
               <FileType>1</FileType>
               <FilePath>..\..\Libraries\FWlib\src\stm32f10x_usart.c</FilePath>
             </File>
+            <File>
+              <FileName>stm32f10x_fsmc.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\Libraries\FWlib\src\stm32f10x_fsmc.c</FilePath>
+            </File>
           </Files>
         </Group>
         <Group>
@@ -523,9 +528,19 @@
               <FilePath>..\..\User\bsp_dht11.c</FilePath>
             </File>
             <File>
+              <FileName>bsp_ili9341_lcd.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\User\bsp_ili9341_lcd.c</FilePath>
+            </File>
+            <File>
               <FileName>app_config.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\..\User\app_config.c</FilePath>
+            </File>
+            <File>
+              <FileName>app_gui.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\User\app_gui.c</FilePath>
             </File>
             <File>
               <FileName>led_task.c</FileName>
@@ -551,6 +566,11 @@
               <FileName>dht11_task.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\..\User\dht11_task.c</FilePath>
+            </File>
+            <File>
+              <FileName>gui_task.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\User\gui_task.c</FilePath>
             </File>
             <File>
               <FileName>stm32f10x_it.c</FileName>
@@ -591,6 +611,136 @@
               <FileName>port.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\..\Libraries\FreeRTOS\port\port.c</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
+          <GroupName>StemWin/Config</GroupName>
+          <Files>
+            <File>
+              <FileName>GUIConf.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\Libraries\STemWin\Config\GUIConf.c</FilePath>
+            </File>
+            <File>
+              <FileName>LCDConf_FlexColor.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\Libraries\STemWin\Config\LCDConf_FlexColor.c</FilePath>
+            </File>
+            <File>
+              <FileName>GUIConf.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\..\Libraries\STemWin\Config\GUIConf.h</FilePath>
+            </File>
+            <File>
+              <FileName>LCDConf.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\..\Libraries\STemWin\Config\LCDConf.h</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
+          <GroupName>StemWin/OS</GroupName>
+          <Files>
+            <File>
+              <FileName>GUI_X_FreeRTOS.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\Libraries\STemWin\OS\GUI_X_FreeRTOS.c</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
+          <GroupName>StemWin/Win</GroupName>
+          <Files>
+            <File>
+              <FileName>GUI.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\..\Libraries\STemWin\inc\GUI.h</FilePath>
+            </File>
+            <File>
+              <FileName>GUI_Type.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\..\Libraries\STemWin\inc\GUI_Type.h</FilePath>
+            </File>
+            <File>
+              <FileName>GUI_Version.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\..\Libraries\STemWin\inc\GUI_Version.h</FilePath>
+            </File>
+            <File>
+              <FileName>GUI_ConfDefaults.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\..\Libraries\STemWin\inc\GUI_ConfDefaults.h</FilePath>
+            </File>
+            <File>
+              <FileName>LCD.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\..\Libraries\STemWin\inc\LCD.h</FilePath>
+            </File>
+            <File>
+              <FileName>LCD_ConfDefaults.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\..\Libraries\STemWin\inc\LCD_ConfDefaults.h</FilePath>
+            </File>
+            <File>
+              <FileName>GUIDRV_FlexColor.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\..\Libraries\STemWin\inc\GUIDRV_FlexColor.h</FilePath>
+            </File>
+            <File>
+              <FileName>WM.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\..\Libraries\STemWin\inc\WM.h</FilePath>
+            </File>
+            <File>
+              <FileName>DIALOG.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\..\Libraries\STemWin\inc\DIALOG.h</FilePath>
+            </File>
+            <File>
+              <FileName>WIDGET.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\..\Libraries\STemWin\inc\WIDGET.h</FilePath>
+            </File>
+            <File>
+              <FileName>TEXT.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\..\Libraries\STemWin\inc\TEXT.h</FilePath>
+            </File>
+            <File>
+              <FileName>BUTTON.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\..\Libraries\STemWin\inc\BUTTON.h</FilePath>
+            </File>
+            <File>
+              <FileName>PROGBAR.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\..\Libraries\STemWin\inc\PROGBAR.h</FilePath>
+            </File>
+            <File>
+              <FileName>FRAMEWIN.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\..\Libraries\STemWin\inc\FRAMEWIN.h</FilePath>
+            </File>
+            <File>
+              <FileName>GUI_FontIntern.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\..\Libraries\STemWin\inc\GUI_FontIntern.h</FilePath>
+            </File>
+            <File>
+              <FileName>GUI_Private.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\..\Libraries\STemWin\inc\GUI_Private.h</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
+          <GroupName>StemWin/Lib</GroupName>
+          <Files>
+            <File>
+              <FileName>STemWin532_CM3_OS_Keil.lib</FileName>
+              <FileType>4</FileType>
+              <FilePath>..\..\Libraries\STemWin\Lib\STemWin532_CM3_OS_Keil.lib</FilePath>
             </File>
           </Files>
         </Group>

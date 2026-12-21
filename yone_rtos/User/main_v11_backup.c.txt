@@ -1,0 +1,251 @@
+#include "app_config.h"
+#include "bsp_led.h"
+#include "bsp_beep.h"
+#include "bsp_exti.h"
+#include "bsp_usart.h"
+#include "bsp_delay.h"
+#include "bsp_dht11.h"
+#include "bsp_ili9341_lcd.h"
+
+/* 两个 FreeRTOS 内部量，纯诊断用：
+ *   pxCurrentTCB    当前任务的 TCB 指针，启动前应该指向最后建的那个任务（非 0）
+ *   *pxCurrentTCB   TCB 的第一个成员 pxTopOfStack，就是该任务保存下来的栈顶
+ */
+extern void *volatile pxCurrentTCB;
+
+/* 裸机阶段的两个小信号：不用串口、不用任务，纯 GPIO */
+static void Main_Blink(uint8_t r, uint8_t g, uint8_t b, uint8_t times)
+{
+    uint8_t  i;
+    volatile uint32_t j;
+
+    for (i = 0; i < times; i++)
+    {
+        BSP_LED_SetColor(r, g, b);
+        for (j = 0; j < 3000000ul; j++) { }
+
+        BSP_LED_Off();
+        for (j = 0; j < 3000000ul; j++) { }
+    }
+}
+
+/* 把一个 32 位数按 "标签=0xXXXXXXXX" 打到屏上（诊断用） */
+static void Main_ShowHex(uint16_t x, uint16_t y, const char *tag, uint32_t v, uint16_t color)
+{
+    char    buf[40];
+    uint8_t n = 0;
+    uint8_t i;
+
+    while ((tag[n] != '\0') && (n < 12u))
+    {
+        buf[n] = tag[n];
+        n++;
+    }
+
+    buf[n++] = '0';
+    buf[n++] = 'x';
+
+    for (i = 0; i < 8u; i++)
+    {
+        uint8_t d = (uint8_t)((v >> ((7u - i) * 4u)) & 0x0Fu);
+        buf[n++] = (char)((d < 10u) ? ('0' + d) : ('A' + (d - 10u)));
+    }
+
+    buf[n] = '\0';
+
+    BSP_LCD_DrawString(x, y, buf, color, LCD_COLOR_BLACK);
+}
+
+/*
+ * 野火指南者 STM32F103VET6 + FreeRTOS 五个子任务（Task09_FreeRTOSMulti）
+ *
+ *   文件分三层，和老师的工程一致：
+ *     bsp_xxx.c   —— 板级驱动，只管寄存器/IO，不认业务
+ *     app_config.c—— 应用层配置：任务参数、队列、信号量、全局标志
+ *     xxx_task.c  —— 各个 FreeRTOS 任务，业务都在这里
+ *
+ *   任务              优先级  栈(字)  干什么
+ *   ----------------  ------  ------  ------------------------------------
+ *   uart_task         4       256     等串口队列，解析 1~6 / ? 命令
+ *   key_task          3       128     等 EXTI 事件，消抖后开关灯/蜂鸣器
+ *   beep_task         3       128     按 SOS 节奏表开关蜂鸣器
+ *   gui_task          3       512     ILI9341 液晶：学校/姓名/温湿度
+ *   led_task          2       128     七色循环，每 400ms 换一色
+ *   dht11_task        2       256     每 2s 读一次温湿度，串口打印 + 送液晶
+ *
+ * 上位机（串口助手 115200 8-N-1）：
+ *   1 灯亮  2 灯灭  3 蜂鸣器响  4 蜂鸣器停  5 全部关闭  6 读温湿度  ? 命令表
+ */
+/* 上电快闪：不依赖串口、不依赖任务、不依赖延时外设，
+ * 只用空循环 + GPIO，用来证明"芯片里跑的就是这份程序"。
+ * 看到白灯闪 3 下 = 程序真的从头跑了；一次都不闪 = 没下进去 / 没复位。
+ */
+static void Boot_Blink(void)
+{
+    uint32_t i;
+    volatile uint32_t j;
+
+    BSP_LED_Init();
+
+    for (i = 0; i < 3; i++)
+    {
+        BSP_LED_SetColor(0, 0, 0);          /* 白灯亮 */
+        for (j = 0; j < 3000000ul; j++) { }
+
+        BSP_LED_Off();                      /* 灭 */
+        for (j = 0; j < 3000000ul; j++) { }
+    }
+}
+
+int main(void)
+{
+    BaseType_t ret;
+
+    /* 0) 最先闪三下白灯：确认程序跑起来了 */
+    Boot_Blink();
+
+    /* 4 位全给抢占优先级，和 FreeRTOS 的优先级规则一一对应
+     * （NVIC 里 0~15，数值越小优先级越高）
+     */
+    NVIC_PriorityGroupConfig(NVIC_PriorityGroup_4);
+
+    /* 1) 先建队列/信号量：后面开中断时才有人接数据 */
+    APP_Config_Init();
+
+    /* 2) 再初始化各个外设 */
+    BSP_Delay_Init();                 /* TIM2 1us 跑表，DHT11 要用 */
+    BSP_LED_Init();
+    BSP_BEEP_Init();
+    BSP_EXTI_Init();                  /* 开 EXTI 中断，事件进 g_key_event_queue */
+    BSP_DHT11_Init();
+    BSP_USART_Init(BSP_USART_BAUDRATE);
+
+    /* 3) 上电说明：任务还没跑，这里打印不会和任务抢串口 */
+    BSP_USART_SendString("\r\n");
+    BSP_USART_SendString("==== BUILD V10 : raw LCD UI test (emWin removed) ====\r\n");
+    BSP_USART_SendString("Baud 115200 8-N-1.  If you see this line, MCU is alive.\r\n");
+    BSP_USART_SendString("1:LED ON  2:LED OFF  3:BEEP ON  4:BEEP OFF  5:ALL OFF  6:DHT11\r\n");
+    BSP_USART_SendString("KEY1 toggles LCD, KEY2 toggles BEEP. Send '?' for help\r\n");
+
+    /* 3.5) 【隔离测试】还没有 FreeRTOS、还没有 emWin，先用裸驱把屏点起来。
+     *      这里能显示 "BARE METAL LCD OK"，就说明
+     *      FSMC + ILI9341 + 背光 + 字模 这条硬件链全好，
+     *      后面再出问题就只能在 RTOS 或 emWin 里。
+     */
+    BSP_LCD_Init();
+    BSP_LCD_Clear(LCD_COLOR_BLACK);
+    BSP_LCD_DrawString2x(10, 8,   "V11 DIAG",  LCD_COLOR_MAGENTA, LCD_COLOR_BLACK);
+    BSP_LCD_DrawString2x(10, 46,  "LCD OK",    LCD_COLOR_GREEN,   LCD_COLOR_BLACK);
+    BSP_LCD_DrawString(10, 88,  "CPU state before scheduler:", LCD_COLOR_GRAY, LCD_COLOR_BLACK);
+
+    /* 蓝灯闪两下 = 屏幕初始化这一次是正常返回的 */
+    Main_Blink(1, 1, 0, 2);
+
+    /* 灯全灭，接下来把灯完全交给节拍心跳（蓝灯 1Hz 慢闪） */
+    BSP_LED_Off();
+
+    /* 4) 创建五个任务，参数全部取自 app_config.h */
+    ret  = xTaskCreate(uart_task,  "UART",  APP_TASK_STACK_UART,  NULL, APP_TASK_PRIO_UART,  NULL);
+    ret |= xTaskCreate(key_task,   "KEY",   APP_TASK_STACK_KEY,   NULL, APP_TASK_PRIO_KEY,   NULL);
+    ret |= xTaskCreate(beep_task,  "BEEP",  APP_TASK_STACK_BEEP,  NULL, APP_TASK_PRIO_BEEP,  NULL);
+    ret |= xTaskCreate(led_task,   "LED",   APP_TASK_STACK_LED,   NULL, APP_TASK_PRIO_LED,   NULL);
+    ret |= xTaskCreate(dht11_task, "DHT11", APP_TASK_STACK_DHT11, NULL, APP_TASK_PRIO_DHT11, NULL);
+    ret |= xTaskCreate(gui_task,   "GUI",   APP_TASK_STACK_GUI,   NULL, APP_TASK_PRIO_GUI,   NULL);
+
+    if (ret != pdPASS)                /* 任何一个建失败：堆不够，闪白灯 */
+    {
+        BSP_LED_FaultSignal();
+    }
+
+    /* 【诊断】打开 TIM2 更新中断当"独立心跳"：绿灯 0.5s 闪一次。
+     * 它完全不经过 FreeRTOS，用来区分"中断系统死了"和"RTOS 节拍死了"。
+     * 诊断完删掉这一行即可。
+     */
+    BSP_Delay_TimIrqHeartbeatInit();
+
+    /* 黄灯闪两下 = 代码确实走到了"启动调度器前最后一步"。
+     * 如果只看到蓝灯两下、没有这两下黄灯，说明烧进去的还是旧固件。
+     */
+    Main_Blink(0, 0, 1, 2);
+
+    /* 【诊断】启动调度器之前，把 CPU 关键寄存器直接打到屏上。
+     * 判读方法：
+     *   VTOR   必须是 0x08000000 —— prvPortStartFirstTask 就是拿它去取栈顶的
+     *   MSP    必须是 0x2000xxxx —— 在 RAM 里才对
+     *   PRIMASK / BASEPRI 必须是 0x00000000 —— 不是 0 就说明中断被关了，
+     *          那样 SysTick、TIM2 全都不会响应，正好能解释"灯和屏全停"
+     */
+    Main_ShowHex(10, 106, "VTOR   =", SCB->VTOR,       LCD_COLOR_WHITE);
+    Main_ShowHex(10, 126, "MSP    =", __get_MSP(),     LCD_COLOR_WHITE);
+    Main_ShowHex(10, 146, "PSP    =", __get_PSP(),     LCD_COLOR_WHITE);
+    Main_ShowHex(10, 166, "PRIMASK=", __get_PRIMASK(), LCD_COLOR_YELLOW);
+    Main_ShowHex(10, 186, "BASEPRI=", __get_BASEPRI(), LCD_COLOR_YELLOW);
+
+    /* 任务控制块 / 第一个任务保存的栈顶 —— 第一次任务切换就靠这两个 */
+    Main_ShowHex(10, 206, "pxTCB  =",
+                 (uint32_t)pxCurrentTCB, LCD_COLOR_CYAN);
+    if (pxCurrentTCB != 0)
+    {
+        Main_ShowHex(160, 206, " sp=",
+                     *(volatile uint32_t *)pxCurrentTCB, LCD_COLOR_CYAN);
+    }
+    BSP_LCD_DrawString(10, 222, "next: vTaskStartScheduler()", LCD_COLOR_GRAY, LCD_COLOR_BLACK);
+
+    /* 万一是被谁关掉了全局中断，这里重新打开（本来就是开的就等于没动） */
+    __enable_irq();
+
+    /* 进调度器之前灯全灭：之后蓝灯开始 1Hz 慢闪 = 节拍在走 */
+    BSP_LED_Off();
+
+    /* 5) 启动调度器：正常情况下不会返回 */
+    vTaskStartScheduler();
+
+    /* 只要屏幕上出现下面这行红字，就说明 vTaskStartScheduler 返回了
+     * （空闲任务没建起来 / 堆内存不够），而不是"卡在里面"。
+     */
+    BSP_LCD_Clear(LCD_COLOR_RED);
+    BSP_LCD_DrawString2x(10, 40, "SCHED", LCD_COLOR_WHITE, LCD_COLOR_RED);
+    BSP_LCD_DrawString2x(10, 90, "RETURNED", LCD_COLOR_WHITE, LCD_COLOR_RED);
+    BSP_LCD_DrawString(10, 150, "vTaskStartScheduler() came back!", LCD_COLOR_WHITE, LCD_COLOR_RED);
+    BSP_LED_FaultSignal();
+}
+
+/* ===== 内存申请失败：堆不够（configTOTAL_HEAP_SIZE 给小了）===== */
+void vApplicationMallocFailedHook(void)
+{
+    BSP_LED_FaultSignal();
+}
+
+/* ===== 任务栈溢出：调大对应任务的栈深度 ===== */
+void vApplicationStackOverflowHook(TaskHandle_t xTask, char *pcTaskName)
+{
+    (void)xTask;
+    (void)pcTaskName;
+
+    BSP_LED_FaultSignal();
+}
+
+/* ===== 节拍钩子：每 500 个 tick（0.5 秒）翻一次 =====
+ * 这里做两个"绝对不经过任务"的标记，用来判断 RTOS 节拍到底有没有在走：
+ *   1) 蓝灯 PB1 翻转      —— 蓝灯 1Hz 慢闪
+ *   2) 屏幕右上角 16x16 方块红绿交替 —— 方块在变色 = 节拍在走
+ * 节拍死了这两样都不会动，跟任务、跟 emWin 都没关系。
+ */
+void vApplicationTickHook(void)
+{
+    static uint32_t s_cnt = 0;
+    static uint8_t  s_flag = 0;
+
+    s_cnt++;
+
+    if (s_cnt >= 500u)
+    {
+        s_cnt  = 0;
+        s_flag = (uint8_t)(s_flag ^ 1);
+
+        GPIOB->ODR ^= GPIO_Pin_1;      /* 蓝灯 PB1，共阳极，直接翻 ODR */
+
+        BSP_LCD_FillRect((uint16_t)(LCD_WIDTH - 16), 0, 16, 16,
+                         (s_flag != 0) ? LCD_COLOR_GREEN : LCD_COLOR_RED);
+    }
+}

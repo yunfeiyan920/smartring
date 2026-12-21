@@ -44,3 +44,4 @@
 ..\..\output\key_task.o: ..\..\User\bsp_exti.h
 ..\..\output\key_task.o: ..\..\User\bsp_led.h
 ..\..\output\key_task.o: ..\..\User\bsp_beep.h
+..\..\output\key_task.o: ..\..\User\bsp_ili9341_lcd.h

@@ -78,15 +78,30 @@ static char *DHT11_PutNum1(char *p, int8_t int_part, int8_t dec_part)
  */
 static void DHT11_TaskReport(void)
 {
-    char    line[48];
-    char   *p = line;
-    uint8_t humi_int = 0;
-    uint8_t humi_dec = 0;
-    int8_t  temp_int = 0;
-    int8_t  temp_dec = 0;
-    uint8_t err;
+    char      line[48];
+    char     *p = line;
+    uint8_t   humi_int = 0;
+    uint8_t   humi_dec = 0;
+    int8_t    temp_int = 0;
+    int8_t    temp_dec = 0;
+    uint8_t   err;
+    APP_Env_t env;
 
     err = BSP_DHT11_Read(&humi_int, &humi_dec, &temp_int, &temp_dec);
+
+    /* 不管成功失败，都往液晶那边送一份：gui_task 只会重画数值区，
+     * 队列深度 1 + xQueueOverwrite，永远是"最新一次"
+     */
+    env.temp_int = temp_int;
+    env.temp_dec = (uint8_t)temp_dec;
+    env.humi_int = humi_int;
+    env.humi_dec = humi_dec;
+    env.err      = err;
+
+    if (g_gui_queue != NULL)
+    {
+        (void)xQueueOverwrite(g_gui_queue, &env);
+    }
 
     if (err == BSP_DHT11_OK)
     {

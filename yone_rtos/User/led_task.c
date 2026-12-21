@@ -17,7 +17,10 @@ void led_task(void *pvParameters)
     {
         if (g_led_run == 0)
         {
-            vTaskDelay(pdMS_TO_TICKS(100));   /* 灯灭：睡 100ms 再问一次 */
+            /* 诊断期蓝灯被 vApplicationTickHook 拿去当"节拍心跳"了，
+             * 这里就不要再动灯，免得和心跳抢 PB1。
+             */
+            vTaskDelay(pdMS_TO_TICKS(100));
             continue;
         }
 
