@@ -237,7 +237,7 @@ I (..\..\Libraries\FWlib\inc\stm32f10x_tim.h)(0x6B1F49E8)
 I (..\..\Libraries\FWlib\inc\stm32f10x_usart.h)(0x6B1F49E8)
 I (..\..\Libraries\FWlib\inc\stm32f10x_wwdg.h)(0x6B1F49E8)
 I (..\..\Libraries\FWlib\inc\misc.h)(0x6B1F49E7)
-F (..\..\User\main.c)(0x6B292733)(-c --cpu Cortex-M3 -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I..\..\Libraries\CMSIS -I..\..\User -I..\..\Libraries\FWlib\inc -I..\..\Libraries\FreeRTOS\include -I..\..\Libraries\FreeRTOS\port -I..\..\Libraries\STemWin\inc -I..\..\Libraries\STemWin\Config-I D:\yy-demo\Demo_Code\smartring\yone_rtos\Project\RVMDK£¨uv4£©\RTE-I C:\Keil_v5\ARM\PACK\Keil\STM32F1xx_DFP\1.1.0\Device\Include-I C:\Keil_v5\ARM\CMSIS\Include-D__UVISION_VERSION="515" -DSTM32F10X_HD -DSTM32F10X_HD -DUSE_STDPERIPH_DRIVER-o ..\..\output\main.o --omf_browse ..\..\output\main.crf --depend ..\..\output\main.d)
+F (..\..\User\main.c)(0x6B292C6C)(-c --cpu Cortex-M3 -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I..\..\Libraries\CMSIS -I..\..\User -I..\..\Libraries\FWlib\inc -I..\..\Libraries\FreeRTOS\include -I..\..\Libraries\FreeRTOS\port -I..\..\Libraries\STemWin\inc -I..\..\Libraries\STemWin\Config-I D:\yy-demo\Demo_Code\smartring\yone_rtos\Project\RVMDK£¨uv4£©\RTE-I C:\Keil_v5\ARM\PACK\Keil\STM32F1xx_DFP\1.1.0\Device\Include-I C:\Keil_v5\ARM\CMSIS\Include-D__UVISION_VERSION="515" -DSTM32F10X_HD -DSTM32F10X_HD -DUSE_STDPERIPH_DRIVER-o ..\..\output\main.o --omf_browse ..\..\output\main.crf --depend ..\..\output\main.d)
 I (..\..\User\app_config.h)(0x6B2926BB)
 I (..\..\Libraries\CMSIS\stm32f10x.h)(0x6B1F49E7)
 I (..\..\Libraries\CMSIS\core_cm3.h)(0x6B1F49E7)
@@ -599,7 +599,7 @@ I (..\..\Libraries\FreeRTOS\include\task.h)(0x5FD7F2D8)
 I (..\..\Libraries\FreeRTOS\include\list.h)(0x5FD7F2D8)
 I (..\..\Libraries\FreeRTOS\include\queue.h)(0x5FD7F2D8)
 I (..\..\Libraries\FreeRTOS\include\semphr.h)(0x5FD7F2D8)
-F (..\..\User\app_gui.c)(0x6B29290B)(-c --cpu Cortex-M3 -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I..\..\Libraries\CMSIS -I..\..\User -I..\..\Libraries\FWlib\inc -I..\..\Libraries\FreeRTOS\include -I..\..\Libraries\FreeRTOS\port -I..\..\Libraries\STemWin\inc -I..\..\Libraries\STemWin\Config-I D:\yy-demo\Demo_Code\smartring\yone_rtos\Project\RVMDK£¨uv4£©\RTE-I C:\Keil_v5\ARM\PACK\Keil\STM32F1xx_DFP\1.1.0\Device\Include-I C:\Keil_v5\ARM\CMSIS\Include-D__UVISION_VERSION="515" -DSTM32F10X_HD -DSTM32F10X_HD -DUSE_STDPERIPH_DRIVER-o ..\..\output\app_gui.o --omf_browse ..\..\output\app_gui.crf --depend ..\..\output\app_gui.d)
+F (..\..\User\app_gui.c)(0x6B292C61)(-c --cpu Cortex-M3 -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I..\..\Libraries\CMSIS -I..\..\User -I..\..\Libraries\FWlib\inc -I..\..\Libraries\FreeRTOS\include -I..\..\Libraries\FreeRTOS\port -I..\..\Libraries\STemWin\inc -I..\..\Libraries\STemWin\Config-I D:\yy-demo\Demo_Code\smartring\yone_rtos\Project\RVMDK£¨uv4£©\RTE-I C:\Keil_v5\ARM\PACK\Keil\STM32F1xx_DFP\1.1.0\Device\Include-I C:\Keil_v5\ARM\CMSIS\Include-D__UVISION_VERSION="515" -DSTM32F10X_HD -DSTM32F10X_HD -DUSE_STDPERIPH_DRIVER-o ..\..\output\app_gui.o --omf_browse ..\..\output\app_gui.crf --depend ..\..\output\app_gui.d)
 I (..\..\User\app_gui.h)(0x6B2926FD)
 I (..\..\Libraries\CMSIS\stm32f10x.h)(0x6B1F49E7)
 I (..\..\Libraries\CMSIS\core_cm3.h)(0x6B1F49E7)
@@ -729,7 +729,7 @@ I (..\..\Libraries\FreeRTOS\include\list.h)(0x5FD7F2D8)
 I (..\..\Libraries\FreeRTOS\include\queue.h)(0x5FD7F2D8)
 I (..\..\Libraries\FreeRTOS\include\semphr.h)(0x5FD7F2D8)
 I (..\..\User\bsp_beep.h)(0x6B2479A6)
-F (..\..\User\key_task.c)(0x6B291FA1)(-c --cpu Cortex-M3 -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I..\..\Libraries\CMSIS -I..\..\User -I..\..\Libraries\FWlib\inc -I..\..\Libraries\FreeRTOS\include -I..\..\Libraries\FreeRTOS\port -I..\..\Libraries\STemWin\inc -I..\..\Libraries\STemWin\Config-I D:\yy-demo\Demo_Code\smartring\yone_rtos\Project\RVMDK£¨uv4£©\RTE-I C:\Keil_v5\ARM\PACK\Keil\STM32F1xx_DFP\1.1.0\Device\Include-I C:\Keil_v5\ARM\CMSIS\Include-D__UVISION_VERSION="515" -DSTM32F10X_HD -DSTM32F10X_HD -DUSE_STDPERIPH_DRIVER-o ..\..\output\key_task.o --omf_browse ..\..\output\key_task.crf --depend ..\..\output\key_task.d)
+F (..\..\User\key_task.c)(0x6B292C5D)(-c --cpu Cortex-M3 -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I..\..\Libraries\CMSIS -I..\..\User -I..\..\Libraries\FWlib\inc -I..\..\Libraries\FreeRTOS\include -I..\..\Libraries\FreeRTOS\port -I..\..\Libraries\STemWin\inc -I..\..\Libraries\STemWin\Config-I D:\yy-demo\Demo_Code\smartring\yone_rtos\Project\RVMDK£¨uv4£©\RTE-I C:\Keil_v5\ARM\PACK\Keil\STM32F1xx_DFP\1.1.0\Device\Include-I C:\Keil_v5\ARM\CMSIS\Include-D__UVISION_VERSION="515" -DSTM32F10X_HD -DSTM32F10X_HD -DUSE_STDPERIPH_DRIVER-o ..\..\output\key_task.o --omf_browse ..\..\output\key_task.crf --depend ..\..\output\key_task.d)
 I (..\..\User\app_config.h)(0x6B2926BB)
 I (..\..\Libraries\CMSIS\stm32f10x.h)(0x6B1F49E7)
 I (..\..\Libraries\CMSIS\core_cm3.h)(0x6B1F49E7)

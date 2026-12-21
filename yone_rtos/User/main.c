@@ -22,7 +22,7 @@
  *   任务              优先级  栈(字)  干什么
  *   ----------------  ------  ------  ------------------------------------
  *   uart_task         4       256     等串口队列，解析 1~8 / ? 命令
- *   key_task          3       128     K1 翻页，K2 换底色
+ *   key_task          3       128     K1 短按翻页 / 长按灯，K2 短按换底色 / 长按蜂鸣器
  *   beep_task         3       128     按 SOS 节奏表开关蜂鸣器
  *   gui_task          3       1024    液晶：温湿度 + 步数 + 开机时间
  *   led_task          2       128     七色循环（默认关，串口 1 打开）
@@ -73,7 +73,8 @@ int main(void)
 
     BSP_USART_SendString("\r\nTask10: TEMP + HUMI + STEP + UPTIME (raw LCD UI)\r\n");
     BSP_USART_SendString("1:LED ON 2:LED OFF 3:BEEP ON 4:BEEP OFF 5:ALL OFF 6:DHT11 7:STEP CLEAR 8:STEP\r\n");
-    BSP_USART_SendString("K1: next page (data / student info)   K2: change background color\r\n");
+    BSP_USART_SendString("K1: tap = next page, hold = 7-color LED on/off\r\n");
+    BSP_USART_SendString("K2: tap = background color, hold = beep SOS on/off\r\n");
 
     /* 5) 创建七个任务，参数全部取自 app_config.h */
     ret  = xTaskCreate(uart_task,  "UART",  APP_TASK_STACK_UART,  NULL, APP_TASK_PRIO_UART,  NULL);

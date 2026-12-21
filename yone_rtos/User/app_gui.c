@@ -11,7 +11,7 @@
  *     y=146  ------------------------------------------------
  *     y=154  UPTIME  00:01:23
  *     y=176  DHT11 OK | MPU6050 OK
- *     y=214  K1: NEXT PAGE   K2: COLOR
+ *     y=214  TAP: PAGE/COLOR  HOLD: LAMP/BEEP
  *
  *   page 1 —— 信息页
  *     y=0   [=============== STUDENT INFO 320x30 ===============]
@@ -19,7 +19,7 @@
  *     y=108                 云飞炎
  *     y=150  ------------------------------------------------
  *     y=170  Task10  FreeRTOS + LCD
- *     y=214  K1: NEXT PAGE   K2: COLOR
+ *     y=214  TAP: PAGE/COLOR  HOLD: LAMP/BEEP
  *
  * 底色由 K2 循环切换：0 黑 1 蓝 2 紫 3 红，两页共用同一底色。
  */
@@ -288,7 +288,7 @@ static void UI_DrawAll(void)
     }
 
     /* 底部提示两页都画 */
-    UI_Str(24, UI_FOOT_Y, "K1: NEXT PAGE   K2: COLOR", 0xBDF7u);
+    UI_Str(32, UI_FOOT_Y, "TAP: PAGE/COLOR  HOLD: LAMP/BEEP", 0xBDF7u);
 }
 
 void APP_GUI_Init(void)
