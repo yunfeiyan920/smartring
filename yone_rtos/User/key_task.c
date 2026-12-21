@@ -23,9 +23,9 @@ static uint8_t KEY_IsPressed(uint8_t key_id)
 /* ===== 任务 2：按键 =====
  * EXTI 中断只负责往队列里丢一个键号，这边阻塞等；
  * 等到了先睡 20ms（抖动早过去了）再确认电平，确认按下才动业务。
- *   K1：换液晶界面底色（黑 / 蓝 / 紫 / 红 循环）
- *   K2：蜂鸣器 SOS 开 / 关
- * 七色灯还是用串口命令 1 / 2（或 5 全关）控制。
+ *   K1：切换液晶页面（数据页 ⇄ 信息页）
+ *   K2：换界面底色（黑 / 蓝 / 紫 / 红 循环）
+ * 七色灯和蜂鸣器仍用串口命令 1 / 2 / 3 / 4 / 5 控制。
  */
 void key_task(void *pvParameters)
 {
@@ -63,11 +63,11 @@ void key_task(void *pvParameters)
         {
             last_k1 = now;
 
-            /* K1：换界面底色（黑 → 蓝 → 紫 → 红 循环）。
+            /* K1：切换页面（0 数据页 ⇄ 1 信息页）。
              * 只改全局标志，真正的重画交给 gui_task，避免两个任务同时
              * 往显存里写（FSMC 上没有互斥，会画出花屏）。
              */
-            g_ui_theme = (uint8_t)((g_ui_theme + 1u) % 4u);
+            g_ui_page = (uint8_t)((g_ui_page + 1u) % 2u);
 
             if (g_lcd_on == 0)
             {
@@ -79,14 +79,13 @@ void key_task(void *pvParameters)
         {
             last_k2 = now;
 
-            if (g_beep_on == 0)
+            /* K2：换界面底色（0 黑 → 1 蓝 → 2 紫 → 3 红 循环） */
+            g_ui_theme = (uint8_t)((g_ui_theme + 1u) % 4u);
+
+            if (g_lcd_on == 0)
             {
-                g_beep_on = 1;
-            }
-            else
-            {
-                g_beep_on = 0;
-                BSP_BEEP_Off();
+                g_lcd_on = 1;
+                BSP_LCD_Backlight(1);
             }
         }
     }

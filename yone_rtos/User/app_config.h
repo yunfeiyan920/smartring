@@ -47,7 +47,8 @@ extern volatile uint8_t g_led_run;      /* 1 = 七色循环中，0 = 灯灭 */
 extern volatile uint8_t g_beep_on;      /* 1 = 蜂鸣器 SOS 播放中，0 = 静音 */
 extern volatile uint8_t g_lcd_on;       /* 1 = 液晶背光亮，0 = 背光灭 */
 extern volatile uint8_t g_color_idx;    /* 当前颜色下标 0~6 */
-extern volatile uint8_t g_ui_theme;     /* 界面配色 0 黑 1 蓝 2 紫 3 红（K1 切换） */
+extern volatile uint8_t g_ui_theme;     /* 界面配色 0 黑 1 蓝 2 紫 3 红（K2 切换） */
+extern volatile uint8_t g_ui_page;      /* 界面页面 0 数据页 1 信息页（K1 切换） */
 
 /* ---------- 一组温湿度数据：dht11_task -> gui_task ---------- */
 typedef struct

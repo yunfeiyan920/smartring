@@ -6,6 +6,7 @@ volatile uint8_t g_beep_on   = 0;   /* 上电默认静音 */
 volatile uint8_t g_lcd_on    = 1;   /* 上电默认屏幕亮 */
 volatile uint8_t g_color_idx = 0;
 volatile uint8_t g_ui_theme  = 1;   /* 界面配色：0 黑底 1 蓝底 2 紫底 3 红底（默认蓝，一眼看得出背光） */
+volatile uint8_t g_ui_page   = 0;   /* 界面页面：0 数据页（温湿度+开机时间）1 信息页（校名+姓名） */
 
 /* ===== 任务间通信对象 ===== */
 QueueHandle_t     g_uart_rx_queue   = NULL;

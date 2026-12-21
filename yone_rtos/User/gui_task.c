@@ -8,17 +8,16 @@
  * 屏的硬件初始化（FSMC + ILI9341 序列 + 背光）已经在 main 里做完了，
  * 这里只管"什么时候画什么"：
  *
- *   温湿度：dht11_task 采到新数据丢进 g_gui_queue，收到就刷新
+ *   温湿度：dht11_task 采到新数据丢进 g_gui_queue，收到就刷新（只数据页）
  *   开机时间：每 500ms 醒一次，用 xTaskGetTickCount() 换算成 hh:mm:ss
- *   换底色：K1 只改 g_ui_theme，发现变化就整屏重画 + 补一遍数值
- *
- * 画图全部走裸驱（bsp_ili9341_lcd.c），不经过 emWin 库，
- * 所以不会再有 GUI_Init 那一层的不确定性。
+ *   K1 翻页：g_ui_page 变了就整屏重画目标页
+ *   K2 换底色：g_ui_theme 变了就整屏重画（两页共用底色）
  */
 void gui_task(void *pvParameters)
 {
     APP_Env_t env;
     uint8_t   shown_theme;
+    uint8_t   shown_page;
     uint32_t  last_sec = 0xFFFFFFFFul;
     uint32_t  sec;
     BaseType_t got;
@@ -27,8 +26,14 @@ void gui_task(void *pvParameters)
 
     BSP_LCD_Backlight(1);               /* 保险：背光一定是亮的 */
 
-    env.err     = 1u;                   /* 还没数据，先显示占位 */
+    env.err      = 1u;                  /* 还没数据，先显示占位 */
+    env.temp_int = 0;
+    env.temp_dec = 0;
+    env.humi_int = 0;
+    env.humi_dec = 0;
+
     shown_theme = g_ui_theme;
+    shown_page  = g_ui_page;
 
     APP_GUI_Init();
     APP_GUI_UpdateEnv(&env);
@@ -43,15 +48,25 @@ void gui_task(void *pvParameters)
             APP_GUI_UpdateEnv(&env);
         }
 
-        /* K1 换了底色：整屏重画，再把当前数值补回去 */
-        if ((g_ui_theme != shown_theme) && (g_lcd_on != 0u))
+        /* K2 换了底色：整屏重画，再把当前数值补回去 */
+        if (g_ui_theme != shown_theme)
         {
             shown_theme = g_ui_theme;
             APP_GUI_SetTheme(shown_theme);
             APP_GUI_UpdateEnv(&env);
+            APP_GUI_UpdateUptime((uint32_t)(xTaskGetTickCount() / 1000u));
         }
 
-        /* 开机时间：1 秒刷新一次 */
+        /* K1 翻了页：整屏重画目标页 */
+        if (g_ui_page != shown_page)
+        {
+            shown_page = g_ui_page;
+            APP_GUI_SetPage(shown_page);
+            APP_GUI_UpdateEnv(&env);
+            APP_GUI_UpdateUptime((uint32_t)(xTaskGetTickCount() / 1000u));
+        }
+
+        /* 开机时间：1 秒刷新一次（信息页内部直接 return） */
         sec = (uint32_t)(xTaskGetTickCount() / 1000u);
 
         if (sec != last_sec)
