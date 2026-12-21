@@ -4,13 +4,14 @@
 /* ===== 界面（320x240 横屏，裸驱，两页）=====
  *
  *   page 0 —— 数据页
- *     y=0   [============ TEMP / HUMI MONITOR 320x30 ============]
- *     y=44    温度  25.3 C
- *     y=96    湿度  45.0 %RH
- *     y=144  ------------------------------------------------
- *     y=152  UPTIME  00:01:23
- *     y=196  DHT11 OK (PE6)
- *     y=216  K1: NEXT PAGE   K2: COLOR
+ *     y=0   [========== TEMP HUMI STEP MONITOR 320x30 ==========]
+ *     y=36    温度  25.3 C
+ *     y=72    湿度  45.0 %RH
+ *     y=108   步数  1234
+ *     y=146  ------------------------------------------------
+ *     y=154  UPTIME  00:01:23
+ *     y=176  DHT11 OK | MPU6050 OK
+ *     y=214  K1: NEXT PAGE   K2: COLOR
  *
  *   page 1 —— 信息页
  *     y=0   [=============== STUDENT INFO 320x30 ===============]
@@ -18,29 +19,34 @@
  *     y=108                 云飞炎
  *     y=150  ------------------------------------------------
  *     y=170  Task10  FreeRTOS + LCD
- *     y=216  K1: NEXT PAGE   K2: COLOR
+ *     y=214  K1: NEXT PAGE   K2: COLOR
  *
  * 底色由 K2 循环切换：0 黑 1 蓝 2 紫 3 红，两页共用同一底色。
  */
 
 #define UI_THEME_NUM      ( 4 )
 
-#define UI_TEMP_Y         ( 44 )
-#define UI_HUMI_Y         ( 96 )
+#define UI_TEMP_Y         ( 36 )
+#define UI_HUMI_Y         ( 72 )
+#define UI_STEP_Y         ( 108 )
 #define UI_VAL_X          ( 72 )
-#define UI_VAL_W          ( 220 )
+#define UI_VAL_W          ( 236 )
 #define UI_VAL_H          ( 34 )
 
-#define UI_UP_Y           ( 152 )
+#define UI_UP_Y           ( 154 )
 #define UI_UP_X           ( 96 )
-#define UI_STATUS_Y       ( 196 )
-#define UI_FOOT_Y         ( 216 )
+#define UI_STATUS_Y       ( 176 )
+#define UI_FOOT_Y         ( 214 )
 
 #define UI_HEAD_H         ( 30 )
 
 static uint8_t  s_theme = 0;
 static uint8_t  s_page  = 0;
 static uint16_t s_bg    = LCD_COLOR_BLACK;
+
+/* 最近一次温湿度：状态行要跟 MPU6050 合在一起显示，得先存一份 */
+static APP_Env_t s_env;
+static uint8_t   s_env_valid = 0;
 
 static uint16_t UI_ThemeBg(void)
 {
@@ -133,6 +139,20 @@ static void UI_Str2(uint16_t x, uint16_t y, const char *s, uint16_t fc)
     BSP_LCD_DrawString2x(x, y, s, fc, s_bg);
 }
 
+/* 8x16 字体的字符串宽度：ASCII 每个字符占 8 像素 */
+static uint16_t UI_StrW(const char *s)
+{
+    uint16_t w = 0;
+
+    while (*s != '\0')
+    {
+        w = (uint16_t)(w + 8u);
+        s++;
+    }
+
+    return w;
+}
+
 /* 一串 16x16 汉字 */
 static void UI_CNString(uint16_t x, uint16_t y, const uint8_t *idx, uint8_t num, uint16_t fc)
 {
@@ -144,49 +164,90 @@ static void UI_CNString(uint16_t x, uint16_t y, const uint8_t *idx, uint8_t num,
     }
 }
 
-/* ===== page 0：温度 / 湿度 / 开机时间 ===== */
-static void UI_DrawEnvPage(const APP_Env_t *env)
+/* ===== 状态行：DHT11 一段 + MPU6050 一段，谁不通用红色标出来 ===== */
+static void UI_DrawStatusRow(void)
 {
-    static const uint8_t s_wendu[2] = { LCD_CN_WEN, LCD_CN_DU };
-    static const uint8_t s_shidu[2] = { LCD_CN_SHI, LCD_CN_DU };
+    char     s_dht[20];
+    char     s_mpu[20];
+    char    *p;
+    uint16_t c_dht;
+    uint16_t c_mpu;
 
-    char  line[16];
-    char *p;
-
-    /* 标题栏 */
-    BSP_LCD_FillRect(0, 0, LCD_WIDTH, UI_HEAD_H, LCD_COLOR_DARK);
-    BSP_LCD_DrawString(66, 8, "TEMP / HUMI MONITOR", LCD_COLOR_WHITE, LCD_COLOR_DARK);
-
-    UI_CNString(24, 52,  s_wendu, 2, LCD_COLOR_WHITE);
-    UI_CNString(24, 104, s_shidu, 2, LCD_COLOR_WHITE);
-
-    BSP_LCD_DrawHLine(12, 144, LCD_WIDTH - 24, LCD_COLOR_GRAY);
-
-    UI_Str(24, 160, "UPTIME", LCD_COLOR_WHITE);
-    UI_Str2(UI_UP_X, UI_UP_Y, "00:00:00", LCD_COLOR_WHITE);
-
-    if ((env != NULL) && (env->err == 0u))
+    if (s_page != APP_GUI_PAGE_ENV)
     {
-        p = line;
-        p = UI_PutNum1(p, (int8_t)env->temp_int, env->temp_dec);
-        p = UI_PutStr(p, " C");
-        *p = '\0';
-        UI_Str2(UI_VAL_X, UI_TEMP_Y, line, LCD_COLOR_ORANGE);
+        return;
+    }
 
-        p = line;
-        p = UI_PutNum1(p, (int8_t)env->humi_int, env->humi_dec);
-        p = UI_PutStr(p, " %RH");
-        *p = '\0';
-        UI_Str2(UI_VAL_X, UI_HUMI_Y, line, LCD_COLOR_CYAN);
-
-        UI_Str(24, UI_STATUS_Y, "DHT11 OK (PE6)", LCD_COLOR_GREEN);
+    if (s_env_valid == 0u)
+    {
+        p = UI_PutStr(s_dht, "DHT11 --");
+        c_dht = LCD_COLOR_GRAY;
+    }
+    else if (s_env.err == 0u)
+    {
+        p = UI_PutStr(s_dht, "DHT11 OK");
+        c_dht = LCD_COLOR_GREEN;
+    }
+    else if (s_env.err == 1u)
+    {
+        p = UI_PutStr(s_dht, "DHT11 NO LINE");
+        c_dht = LCD_COLOR_RED;
+    }
+    else if (s_env.err == 2u)
+    {
+        p = UI_PutStr(s_dht, "DHT11 TIMEOUT");
+        c_dht = LCD_COLOR_RED;
     }
     else
     {
-        UI_Str2(UI_VAL_X, UI_TEMP_Y, "--.- C",   LCD_COLOR_ORANGE);
-        UI_Str2(UI_VAL_X, UI_HUMI_Y, "--.- %RH", LCD_COLOR_CYAN);
-        UI_Str(24, UI_STATUS_Y, "DHT11 waiting...", LCD_COLOR_GRAY);
+        p = UI_PutStr(s_dht, "DHT11 CRC ERR");
+        c_dht = LCD_COLOR_RED;
     }
+    *p = '\0';
+
+    if (g_mpu_ok != 0u)
+    {
+        p = UI_PutStr(s_mpu, " | MPU6050 OK");
+        c_mpu = LCD_COLOR_GREEN;
+    }
+    else
+    {
+        p = UI_PutStr(s_mpu, " | MPU6050 NO");
+        c_mpu = LCD_COLOR_RED;
+    }
+    *p = '\0';
+
+    /* 整行先擦底，再把两段接着画：第二段起点 = 24 + 第一段像素宽 */
+    BSP_LCD_FillRect(20, UI_STATUS_Y, LCD_WIDTH - 40, 18, s_bg);
+    UI_Str(24, UI_STATUS_Y, s_dht, c_dht);
+    UI_Str((uint16_t)(24u + UI_StrW(s_dht)), UI_STATUS_Y, s_mpu, c_mpu);
+}
+
+/* ===== page 0：温度 / 湿度 / 步数 / 开机时间 ===== */
+static void UI_DrawEnvPage(void)
+{
+    static const uint8_t s_wendu[2] = { LCD_CN_WEN, LCD_CN_DU };
+    static const uint8_t s_shidu[2] = { LCD_CN_SHI, LCD_CN_DU };
+    static const uint8_t s_bushu[2] = { LCD_CN_BU,  LCD_CN_SHU };
+
+    /* 标题栏 */
+    BSP_LCD_FillRect(0, 0, LCD_WIDTH, UI_HEAD_H, LCD_COLOR_DARK);
+    BSP_LCD_DrawString(72, 8, "TEMP HUMI STEP MONITOR", LCD_COLOR_WHITE, LCD_COLOR_DARK);
+
+    /* 三个标签（16x16 汉字，两字一排 32 像素宽）在左，数值 2 倍字在右 */
+    UI_CNString(24, (uint16_t)(UI_TEMP_Y + 8), s_wendu, 2, LCD_COLOR_WHITE);
+    UI_CNString(24, (uint16_t)(UI_HUMI_Y + 8), s_shidu, 2, LCD_COLOR_WHITE);
+    UI_CNString(24, (uint16_t)(UI_STEP_Y + 8), s_bushu, 2, LCD_COLOR_YELLOW);
+
+    BSP_LCD_DrawHLine(12, 146, LCD_WIDTH - 24, LCD_COLOR_GRAY);
+
+    UI_Str(24, UI_UP_Y, "UPTIME", LCD_COLOR_WHITE);
+    UI_Str(UI_UP_X, UI_UP_Y, "00:00:00", LCD_COLOR_WHITE);
+
+    /* 数值先占位，随后由 UpdateEnv / UpdateStep 填真实数据 */
+    UI_Str2(UI_VAL_X, UI_TEMP_Y, "--.- C",   LCD_COLOR_ORANGE);
+    UI_Str2(UI_VAL_X, UI_HUMI_Y, "--.- %RH", LCD_COLOR_CYAN);
+    UI_Str2(UI_VAL_X, UI_STEP_Y, "0",        LCD_COLOR_YELLOW);
 }
 
 /* ===== page 1：学校名 + 姓名 ===== */
@@ -213,7 +274,7 @@ static void UI_DrawInfoPage(void)
 }
 
 /* ===== 整屏重画 ===== */
-static void UI_DrawAll(const APP_Env_t *env)
+static void UI_DrawAll(void)
 {
     BSP_LCD_Clear(s_bg);
 
@@ -223,7 +284,7 @@ static void UI_DrawAll(const APP_Env_t *env)
     }
     else
     {
-        UI_DrawEnvPage(env);
+        UI_DrawEnvPage();
     }
 
     /* 底部提示两页都画 */
@@ -236,7 +297,8 @@ void APP_GUI_Init(void)
     s_page  = g_ui_page;
     s_bg    = UI_ThemeBg();
 
-    UI_DrawAll(NULL);
+    UI_DrawAll();
+    UI_DrawStatusRow();
 }
 
 /* 切页：整屏重画，数据由调用者随后补 */
@@ -249,7 +311,8 @@ void APP_GUI_SetPage(uint8_t page)
 
     s_page = page;
 
-    UI_DrawAll(NULL);
+    UI_DrawAll();
+    UI_DrawStatusRow();
 }
 
 /* 换底色：两页都跟着变 */
@@ -263,7 +326,8 @@ void APP_GUI_SetTheme(uint8_t theme)
     s_theme = theme;
     s_bg    = UI_ThemeBg();
 
-    UI_DrawAll(NULL);
+    UI_DrawAll();
+    UI_DrawStatusRow();
 }
 
 /* ===== 开机时间 hh:mm:ss（只有数据页显示）===== */
@@ -295,8 +359,8 @@ void APP_GUI_UpdateUptime(uint32_t seconds)
     p = UI_Put2(p, s);
     *p = '\0';
 
-    BSP_LCD_FillRect(UI_UP_X, UI_UP_Y, 140, 32, s_bg);
-    UI_Str2(UI_UP_X, UI_UP_Y, line, LCD_COLOR_WHITE);
+    BSP_LCD_FillRect(UI_UP_X, UI_UP_Y, 160, 18, s_bg);
+    UI_Str(UI_UP_X, UI_UP_Y, line, LCD_COLOR_WHITE);
 }
 
 /* ===== 温湿度数值 + 状态行（只有数据页显示）===== */
@@ -305,7 +369,16 @@ void APP_GUI_UpdateEnv(const APP_Env_t *env)
     char  line[16];
     char *p;
 
-    if ((env == NULL) || (s_page != APP_GUI_PAGE_ENV))
+    if (env == NULL)
+    {
+        return;
+    }
+
+    /* 状态行要跟 MPU6050 一起显示，先存最近一次温湿度 */
+    s_env       = *env;
+    s_env_valid = 1;
+
+    if (s_page != APP_GUI_PAGE_ENV)
     {
         return;
     }
@@ -313,7 +386,6 @@ void APP_GUI_UpdateEnv(const APP_Env_t *env)
     /* 先擦成底色，避免位数变化留残影 */
     BSP_LCD_FillRect(UI_VAL_X, UI_TEMP_Y, UI_VAL_W, UI_VAL_H, s_bg);
     BSP_LCD_FillRect(UI_VAL_X, UI_HUMI_Y, UI_VAL_W, UI_VAL_H, s_bg);
-    BSP_LCD_FillRect(20, UI_STATUS_Y, LCD_WIDTH - 40, 18, s_bg);
 
     if (env->err == 0u)
     {
@@ -328,25 +400,38 @@ void APP_GUI_UpdateEnv(const APP_Env_t *env)
         p = UI_PutStr(p, " %RH");
         *p = '\0';
         UI_Str2(UI_VAL_X, UI_HUMI_Y, line, LCD_COLOR_CYAN);
-
-        UI_Str(24, UI_STATUS_Y, "DHT11 OK (PE6)", LCD_COLOR_GREEN);
     }
     else
     {
         UI_Str2(UI_VAL_X, UI_TEMP_Y, "--.- C",   LCD_COLOR_ORANGE);
         UI_Str2(UI_VAL_X, UI_HUMI_Y, "--.- %RH", LCD_COLOR_CYAN);
-
-        if (env->err == 1u)
-        {
-            UI_Str(24, UI_STATUS_Y, "NO DHT11 ON PE6", LCD_COLOR_RED);
-        }
-        else if (env->err == 2u)
-        {
-            UI_Str(24, UI_STATUS_Y, "DHT11 TIMEOUT", LCD_COLOR_RED);
-        }
-        else
-        {
-            UI_Str(24, UI_STATUS_Y, "DHT11 CHECKSUM ERR", LCD_COLOR_RED);
-        }
     }
+
+    UI_DrawStatusRow();
+}
+
+/* ===== 步数数值 + 状态行（只有数据页显示）===== */
+void APP_GUI_UpdateStep(uint32_t steps)
+{
+    char  line[12];
+    char *p;
+
+    if (s_page != APP_GUI_PAGE_ENV)
+    {
+        return;
+    }
+
+    if (steps > 99999u)
+    {
+        steps = 99999u;
+    }
+
+    p = line;
+    p = UI_PutInt(p, steps);
+    *p = '\0';
+
+    BSP_LCD_FillRect(UI_VAL_X, UI_STEP_Y, UI_VAL_W, UI_VAL_H, s_bg);
+    UI_Str2(UI_VAL_X, UI_STEP_Y, line, LCD_COLOR_YELLOW);
+
+    UI_DrawStatusRow();
 }

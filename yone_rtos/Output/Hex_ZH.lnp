@@ -25,6 +25,8 @@
 "..\..\output\uart_task.o"
 "..\..\output\dht11_task.o"
 "..\..\output\gui_task.o"
+"..\..\output\bsp_mpu6050.o"
+"..\..\output\step_task.o"
 "..\..\output\stm32f10x_it.o"
 "..\..\output\tasks.o"
 "..\..\output\queue.o"

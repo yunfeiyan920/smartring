@@ -48,4 +48,5 @@
 ..\..\output\main.o: ..\..\User\bsp_usart.h
 ..\..\output\main.o: ..\..\User\bsp_delay.h
 ..\..\output\main.o: ..\..\User\bsp_dht11.h
+..\..\output\main.o: ..\..\User\bsp_mpu6050.h
 ..\..\output\main.o: ..\..\User\bsp_ili9341_lcd.h

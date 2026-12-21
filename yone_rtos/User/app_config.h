@@ -20,6 +20,7 @@
 #define APP_TASK_PRIO_GUI       ( 3 )   /* 液晶刷新：采到数据要马上看到 */
 #define APP_TASK_PRIO_LED       ( 2 )   /* 七色灯 */
 #define APP_TASK_PRIO_DHT11     ( 2 )   /* 温湿度：最不急 */
+#define APP_TASK_PRIO_STEP      ( 2 )   /* 计步：50Hz 读 MPU6050，和 DHT11 一样不抢戏 */
 
 /* ---------- 五个任务的栈深度（单位：字 = 4 字节） ---------- */
 #define APP_TASK_STACK_UART     ( 256 )
@@ -28,6 +29,7 @@
 #define APP_TASK_STACK_GUI      ( 1024 )  /* emWin 画图 + 汉字逐点，栈要给足 */
 #define APP_TASK_STACK_LED      ( 128 )
 #define APP_TASK_STACK_DHT11    ( 256 )
+#define APP_TASK_STACK_STEP     ( 192 )  /* 计步任务只做整数运算，栈不用太大 */
 
 /* ---------- 串口命令字符 ---------- */
 #define APP_CMD_LED_ON          '1'
@@ -36,6 +38,8 @@
 #define APP_CMD_BEEP_OFF        '4'
 #define APP_CMD_ALL_OFF         '5'
 #define APP_CMD_DHT11_READ      '6'
+#define APP_CMD_STEP_CLEAR      '7'
+#define APP_CMD_STEP_PRINT      '8'
 #define APP_CMD_HELP            '?'
 
 /* ---------- 按键事件编号（EXTI 中断发给 key_task） ---------- */
@@ -49,6 +53,8 @@ extern volatile uint8_t g_lcd_on;       /* 1 = 液晶背光亮，0 = 背光灭 *
 extern volatile uint8_t g_color_idx;    /* 当前颜色下标 0~6 */
 extern volatile uint8_t g_ui_theme;     /* 界面配色 0 黑 1 蓝 2 紫 3 红（K2 切换） */
 extern volatile uint8_t g_ui_page;      /* 界面页面 0 数据页 1 信息页（K1 切换） */
+extern volatile uint8_t  g_mpu_ok;       /* 1 = MPU6050 在线（step_task 探测结果） */
+extern volatile uint32_t g_step_count;   /* 累计步数（step_task 写，gui/uart 读） */
 
 /* ---------- 一组温湿度数据：dht11_task -> gui_task ---------- */
 typedef struct
@@ -77,5 +83,6 @@ void key_task(void *pvParameters);
 void uart_task(void *pvParameters);
 void dht11_task(void *pvParameters);
 void gui_task(void *pvParameters);
+void step_task(void *pvParameters);
 
 #endif /* __APP_CONFIG_H */

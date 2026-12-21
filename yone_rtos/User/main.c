@@ -6,12 +6,13 @@
 #include "bsp_usart.h"
 #include "bsp_delay.h"
 #include "bsp_dht11.h"
+#include "bsp_mpu6050.h"
 #include "bsp_ili9341_lcd.h"
 
 /* 上电不再闪灯：直接进界面 */
 
 /*
- * 野火指南者 STM32F103VET6 + FreeRTOS（Task10：温湿度 + 开机时间）
+ * 野火指南者 STM32F103VET6 + FreeRTOS（Task10：温湿度 + 计步 + 开机时间）
  *
  *   文件分三层，和老师的工程一致：
  *     bsp_xxx.c    —— 板级驱动，只管寄存器/IO，不认业务
@@ -20,14 +21,16 @@
  *
  *   任务              优先级  栈(字)  干什么
  *   ----------------  ------  ------  ------------------------------------
- *   uart_task         4       256     等串口队列，解析 1~6 / ? 命令
- *   key_task          3       128     K1 换屏底色，K2 蜂鸣器
+ *   uart_task         4       256     等串口队列，解析 1~8 / ? 命令
+ *   key_task          3       128     K1 翻页，K2 换底色
  *   beep_task         3       128     按 SOS 节奏表开关蜂鸣器
- *   gui_task          3       1024    液晶：温湿度 + 开机时间
+ *   gui_task          3       1024    液晶：温湿度 + 步数 + 开机时间
  *   led_task          2       128     七色循环（默认关，串口 1 打开）
  *   dht11_task        2       256     每 2s 读一次温湿度，串口打印 + 送液晶
+ *   step_task         2       192     50Hz 读 MPU6050 加速度，识别走路的一拱一拱
  *
- * 上位机（串口助手 115200 8-N-1）：1 灯亮 2 灯灭 3 蜂鸣 4 停 5 全关 6 读温湿度 ? 命令表
+ * 上位机（串口助手 115200 8-N-1）：
+ *   1 灯亮 2 灯灭 3 蜂鸣 4 停 5 全关 6 读温湿度 7 步数清零 8 读步数 ? 命令表
  */
 int main(void)
 {
@@ -65,18 +68,20 @@ int main(void)
     BSP_BEEP_Init();
     BSP_EXTI_Init();
     BSP_DHT11_Init();
+    BSP_MPU6050_Init();               /* 只配 PB6/PB7 两根线，探测放到 step_task 里做 */
     BSP_USART_Init(BSP_USART_BAUDRATE);
 
-    BSP_USART_SendString("\r\nTask10: TEMP + HUMI + UPTIME (raw LCD UI)\r\n");
-    BSP_USART_SendString("1:LED ON 2:LED OFF 3:BEEP ON 4:BEEP OFF 5:ALL OFF 6:DHT11\r\n");
-    BSP_USART_SendString("K1: change background color   K2: beep on/off\r\n");
+    BSP_USART_SendString("\r\nTask10: TEMP + HUMI + STEP + UPTIME (raw LCD UI)\r\n");
+    BSP_USART_SendString("1:LED ON 2:LED OFF 3:BEEP ON 4:BEEP OFF 5:ALL OFF 6:DHT11 7:STEP CLEAR 8:STEP\r\n");
+    BSP_USART_SendString("K1: next page (data / student info)   K2: change background color\r\n");
 
-    /* 5) 创建六个任务，参数全部取自 app_config.h */
+    /* 5) 创建七个任务，参数全部取自 app_config.h */
     ret  = xTaskCreate(uart_task,  "UART",  APP_TASK_STACK_UART,  NULL, APP_TASK_PRIO_UART,  NULL);
     ret |= xTaskCreate(key_task,   "KEY",   APP_TASK_STACK_KEY,   NULL, APP_TASK_PRIO_KEY,   NULL);
     ret |= xTaskCreate(beep_task,  "BEEP",  APP_TASK_STACK_BEEP,  NULL, APP_TASK_PRIO_BEEP,  NULL);
     ret |= xTaskCreate(led_task,   "LED",   APP_TASK_STACK_LED,   NULL, APP_TASK_PRIO_LED,   NULL);
     ret |= xTaskCreate(dht11_task, "DHT11", APP_TASK_STACK_DHT11, NULL, APP_TASK_PRIO_DHT11, NULL);
+    ret |= xTaskCreate(step_task,  "STEP",  APP_TASK_STACK_STEP,  NULL, APP_TASK_PRIO_STEP,  NULL);
     ret |= xTaskCreate(gui_task,   "GUI",   APP_TASK_STACK_GUI,   NULL, APP_TASK_PRIO_GUI,   NULL);
 
     if (ret != pdPASS)                /* 任何一个建失败：堆不够，闪白灯 */

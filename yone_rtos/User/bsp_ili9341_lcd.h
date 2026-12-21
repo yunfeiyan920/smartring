@@ -64,7 +64,7 @@ void BSP_LCD_DrawString(uint16_t x, uint16_t y, const char *str, uint16_t fc, ui
 void BSP_LCD_DrawString2x(uint16_t x, uint16_t y, const char *str, uint16_t fc, uint16_t bc);
 
 /* 16x16 汉字：cn_idx 用下面这几个下标 */
-#define LCD_CN_NUM   ( 13 )
+#define LCD_CN_NUM   ( 15 )
 #define LCD_CN_NEI   ( 0 )    /* 内 */
 #define LCD_CN_MENG  ( 1 )    /* 蒙 */
 #define LCD_CN_GU    ( 2 )    /* 古 */
@@ -78,6 +78,8 @@ void BSP_LCD_DrawString2x(uint16_t x, uint16_t y, const char *str, uint16_t fc, 
 #define LCD_CN_WEN   ( 10 )   /* 温 */
 #define LCD_CN_DU    ( 11 )   /* 度 */
 #define LCD_CN_SHI   ( 12 )   /* 湿 */
+#define LCD_CN_BU    ( 13 )   /* 步 */
+#define LCD_CN_SHU   ( 14 )   /* 数 */
 
 void BSP_LCD_DrawCN(uint16_t x, uint16_t y, uint8_t cn_idx, uint16_t fc, uint16_t bc);
 
